@@ -1,12 +1,5 @@
 {
-  "version": 2,
-  "global": {
-    "maintenance": false,
-    "authorizedUsers": [],
-    "rooms": {},
-    "api": {
-      "lastBalanceCheck": null
-    }
-  },
-  "guilds": {}
+ "version":2,
+ "global":{"ownerPanel":{"roomPriceCents":100,"vipRoleId":"","vipGuildId":""},"users":{},"purchases":{},"webhookDeliveries":{},"sales":[]},
+ "guilds":{}
 }
