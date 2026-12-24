@@ -1,16 +1,9 @@
-
 {
-  "name": "zayra",
+  "name": "zyphor-salas",
   "version": "1.0.0",
-  "description": "ZAYRA - Discord Bot",
+  "description": "ZYPhor Salas - bot de salas Free Fire",
   "main": "index.js",
-  "scripts": {
-    "start": "node index.js"
-  },
-  "engines": {
-    "node": ">=20.0.0"
-  },
-  "dependencies": {
-    "discord.js": "^14.25.1"
-  }
+  "scripts": { "start": "node index.js" },
+  "engines": { "node": ">=20.0.0" },
+  "dependencies": { "discord.js": "^14.25.1" }
 }
