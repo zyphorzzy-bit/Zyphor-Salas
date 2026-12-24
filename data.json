@@ -1,14 +1,12 @@
-
 {
-  "version": 1,
-  "defaults": {
-    "prefix": "za.",
-    "language": "pt-BR",
-    "buttonStyle": "Secondary",
-    "componentsV2": true
-  },
+  "version": 2,
   "global": {
     "maintenance": false,
-    "premium": {}
-  }
+    "authorizedUsers": [],
+    "rooms": {},
+    "api": {
+      "lastBalanceCheck": null
+    }
+  },
+  "guilds": {}
 }
