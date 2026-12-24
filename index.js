@@ -1,7 +1,74 @@
 "use strict";
-const {Client,GatewayIntentBits,REST,Routes,ActivityType}=require("discord.js");const c=require("./config"),commands=require("./commands"),interactions=require("./interactions"),payments=require("./payments"),db=require("./storage");if(!c.discordToken)throw Error("Configure DISCORD_TOKEN nas variáveis de ambiente.");
-const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMembers,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent]});
-client.once("ready",async()=>{console.log("[ZYPhor Salas v2] online: "+client.user.tag);if(c.clientId){try{await new REST({version:"10"}).setToken(c.discordToken).put(Routes.applicationCommands(c.clientId),{body:commands});console.log("[Slash] registrados.");}catch(e){console.error("[Slash]",e);}}payments.startWebhook(client);const status=["ZYPhor Salas • !criar","Salas Free Fire • !saldo","ZYPhor Salas • /config"];let n=0;setInterval(()=>client.user.setActivity(status[n++%status.length],{type:ActivityType.Watching}),30000);});
-client.on("interactionCreate",async i=>{try{await interactions.handle(i);}catch(e){console.error("[Interaction]",e);if(i.isRepliable()&&!i.replied&&!i.deferred)await i.reply({content:"Erro interno ao processar a ação.",ephemeral:true}).catch(()=>{});}});
-client.on("messageCreate",async m=>{if(m.author.bot||!m.content.startsWith(c.prefix))return;const cmd=m.content.slice(c.prefix.length).trim().split(/\s+/)[0]?.toLowerCase();if(cmd==="s"||cmd==="saldo"){const u=db.user(m.author.id);return m.reply("Compradas: "+u.purchased+" • Usadas: "+u.used+" • Disponíveis: "+u.credits);}if(cmd==="criar")return m.reply("Use /criar para abrir o seletor de modos.");if(m.content.trim().toLowerCase()==="!painel owner"){if(m.author.id!==c.ownerId)return m.reply("Apenas o proprietário.");return m.reply(require("./panels").owner());}});
-client.login(c.discordToken);
+const { Client, GatewayIntentBits, REST, Routes, ActivityType, SlashCommandBuilder } = require("discord.js");
+const config = require("./config");
+const configCommand = require("./commands");
+const interactions = require("./interactions");
+const payments = require("./payments");
+const db = require("./storage");
+
+if (!config.discordToken) throw new Error("Configure DISCORD_TOKEN nas variáveis de ambiente.");
+
+const slashCommands = [
+  configCommand.data,
+  new SlashCommandBuilder().setName("criar").setDescription("Criar uma sala Free Fire"),
+  new SlashCommandBuilder().setName("saldo").setDescription("Consultar seus créditos de salas"),
+  new SlashCommandBuilder().setName("painel-owner").setDescription("Abrir o painel global do proprietário")
+];
+
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
+});
+
+client.once("ready", async () => {
+  console.log("[ZYPhor Salas v2] online: " + client.user.tag);
+  if (config.clientId) {
+    try {
+      await new REST({ version: "10" }).setToken(config.discordToken).put(
+        Routes.applicationCommands(config.clientId),
+        { body: slashCommands.map(command => command.toJSON()) }
+      );
+      console.log("[Slash] comandos registrados.");
+    } catch (error) {
+      console.error("[Slash]", error);
+    }
+  }
+  payments.startWebhook(client);
+  const status = config.status?.activities || ["ZYPhor Salas • !criar", "Salas Free Fire • AP e BR", "ZYPhor Salas • !s"];
+  let index = 0;
+  client.user.setActivity(status[index], { type: ActivityType.Watching });
+  setInterval(() => {
+    index = (index + 1) % status.length;
+    client.user.setActivity(status[index], { type: ActivityType.Watching });
+  }, config.status?.interval || 30000);
+});
+
+client.on("interactionCreate", async interaction => {
+  try {
+    if (interaction.isChatInputCommand() && interaction.commandName === "config") {
+      await configCommand.execute(interaction);
+      return;
+    }
+    await interactions.handle(interaction);
+  } catch (error) {
+    console.error("[Interaction]", error);
+    if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
+      await interaction.reply({ content: "Erro interno ao processar a ação.", ephemeral: true }).catch(() => {});
+    }
+  }
+});
+
+client.on("messageCreate", async message => {
+  if (message.author.bot || !message.content.startsWith(config.prefix)) return;
+  const command = message.content.slice(config.prefix.length).trim().toLowerCase();
+  if (command === "s" || command === "saldo") {
+    const user = db.user(message.author.id);
+    return message.reply("Compradas: " + user.purchased + " • Usadas: " + user.used + " • Disponíveis: " + user.credits);
+  }
+  if (command === "criar") return message.reply("Use /criar para abrir o seletor de modos.");
+  if (command === "painel owner") {
+    if (message.author.id !== config.ownerId) return message.reply("Apenas o proprietário.");
+    return message.reply(require("./panels").owner());
+  }
+});
+
+client.login(config.discordToken);
