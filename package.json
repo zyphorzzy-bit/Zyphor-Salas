@@ -1,1 +1,9 @@
-{"name":"zyphor-salas","version":"2.0.0","private":true,"main":"index.js","scripts":{"start":"node index.js","check":"node --check index.js"},"engines":{"node":">=20"},"dependencies":{"discord.js":"14.25.1"}}
+{
+  "name": "zyphor-salas",
+  "version": "1.0.0",
+  "description": "ZYPhor Salas - bot de salas Free Fire",
+  "main": "index.js",
+  "scripts": { "start": "node index.js" },
+  "engines": { "node": ">=20.0.0" },
+  "dependencies": { "discord.js": "^14.25.1" }
+}
