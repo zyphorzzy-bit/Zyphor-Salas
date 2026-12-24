@@ -3,53 +3,71 @@ const fs = require("node:fs");
 const path = require("node:path");
 const config = require("./config");
 const filePath = path.resolve(config.storageFile);
-let queue = Promise.resolve();
+
 function defaults() {
-  return { version: 3, global: { maintenance: false, rooms: {}, users: {}, sales: [], ownerPanel: null, api: { lastBalanceCheck: null } }, guilds: {} };
+  return {
+    version: 3,
+    global: {
+      maintenance: false, rooms: {}, users: {}, sales: [], purchases: {},
+      webhookDeliveries: {}, ownerPanel: { roomPriceCents: 100, vipGuildId: null, vipRoleId: null },
+      api: { lastBalanceCheck: null }
+    },
+    guilds: {}
+  };
 }
 function ensureDirectories() {
-  const dir = path.dirname(filePath);
-  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
   if (!fs.existsSync(filePath)) fs.writeFileSync(filePath, JSON.stringify(defaults(), null, 2));
 }
 function read() {
   ensureDirectories();
   const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
   const base = defaults();
-  return { ...base, ...parsed, global: { ...base.global, ...(parsed.global || {}) }, guilds: parsed.guilds || {} };
+  const globalData = { ...base.global, ...(parsed.global || {}) };
+  globalData.users ||= {};
+  globalData.sales ||= [];
+  globalData.purchases ||= {};
+  globalData.webhookDeliveries ||= {};
+  globalData.rooms ||= {};
+  globalData.ownerPanel = { ...base.global.ownerPanel, ...(globalData.ownerPanel || {}) };
+  const data = { ...base, ...parsed, version: 3, global: globalData, guilds: parsed.guilds || {} };
+  return data;
 }
 function write(data) {
   ensureDirectories();
-  const temp = filePath + ".tmp";
-  fs.writeFileSync(temp, JSON.stringify(data, null, 2), "utf8");
-  fs.renameSync(temp, filePath);
+  const tmp = filePath + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
+  fs.renameSync(tmp, filePath);
   return data;
 }
+function load() { return read(); }
 function getAll() { return read(); }
 function getGuild(id) {
-  const all = read();
-  if (!all.guilds[id]) {
-    all.guilds[id] = { guildId: id, managers: [], roomChannelId: null, purchaseChannelId: null, salesLogChannelId: null, roomLogChannelId: null, systemLogChannelId: null };
-    write(all);
+  const data = read();
+  if (!data.guilds[id]) {
+    data.guilds[id] = { guildId: id, managers: [], roomChannelId: null, purchaseChannelId: null, salesLogChannelId: null, roomLogChannelId: null, systemLogChannelId: null, prices: { roomCents: data.global.ownerPanel.roomPriceCents } };
+    write(data);
   }
-  return all.guilds[id];
+  return data.guilds[id];
 }
+function guild(id) { return getGuild(id); }
 function getGlobal() { return read().global; }
-function update(updater) {
-  const task = queue.catch(() => {}).then(async () => {
-    const data = read();
-    const next = await updater(data);
-    return write(next || data);
-  });
-  queue = task;
-  return task;
+function user(userId) {
+  const data = read();
+  return data.global.users[userId] || { credits: 0, purchased: 0, used: 0 };
 }
-function updateGuild(id, updater) {
-  return update(async data => {
-    const current = data.guilds[id] || { guildId: id, managers: [], roomChannelId: null, purchaseChannelId: null, salesLogChannelId: null, roomLogChannelId: null, systemLogChannelId: null };
-    data.guilds[id] = (await updater(current)) || current;
+function getUser(userId) { return user(userId); }
+function update(mutator) {
+  const data = read();
+  const result = mutator(data);
+  if (result && typeof result.then === "function") throw new Error("storage.update aceita somente operações síncronas.");
+  return write(result || data);
+}
+async function updateGuild(id, updater) {
+  return update(data => {
+    const current = data.guilds[id] || { guildId: id, managers: [], roomChannelId: null, purchaseChannelId: null, salesLogChannelId: null, roomLogChannelId: null, systemLogChannelId: null, prices: { roomCents: data.global.ownerPanel.roomPriceCents } };
+    data.guilds[id] = updater(current) || current;
     return data;
   });
 }
-function getUser(userId) { return read().global.users[userId] || { purchased: 0, used: 0, available: 0 }; }
-module.exports = { ensureDirectories, getAll, getGuild, getGlobal, update, updateGuild, getUser };
+module.exports = { ensureDirectories, load, getAll, getGuild, guild, getGlobal, user, getUser, update, updateGuild };
