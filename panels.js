@@ -1,28 +1,7 @@
 "use strict";
-const { ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags }=require("discord.js");
-const config=require("./config");
-const emojiNames={cancelar:"cancelar",confirmar:"confirmar",alerta:"alerta",cadeado:"cadeado",estatstica:"estatstica",expulsar:"expulsar",granadadegel:"granadadegel",horario:"horario",infor:"infor",kil:"kil",listar:"listar",logs:"logs",modo:"modo",sala:"sala",saldo:"saldo",seta:"seta"};
-function button(id,label,style=ButtonStyle.Secondary,emojiKey){
- const b=new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
- const emojiId=config.emojis?.[emojiKey];
- if(emojiId)b.setEmoji({id:emojiId,name:emojiNames[emojiKey]||emojiKey});
- return b;
-}
-function row(...items){return new ActionRowBuilder().addComponents(items);}
-function panel(title,body,rows=[]){const box=new ContainerBuilder();box.addTextDisplayComponents(new TextDisplayBuilder().setContent("# "+title+"\n"+body));box.addSeparatorComponents(new SeparatorBuilder());return {flags:MessageFlags.IsComponentsV2,components:[box,...rows]};}
-function createHomePanel(){return panel("ZYPhor Salas — Configuração","<:infor:1585550940377976955> Escolha um botão para definir os canais deste servidor.",[
- row(button("zs:config:rooms","Canal de salas",ButtonStyle.Secondary,"sala"),button("zs:config:purchases","Canal de compras",ButtonStyle.Secondary,"saldo")),
- row(button("zs:config:sales","Canal de vendas",ButtonStyle.Secondary,"kil"),button("zs:config:logs","Canal de logs",ButtonStyle.Secondary,"logs")),
- row(button("zs:config:status","Ver configuração",ButtonStyle.Secondary,"listar"))
-]);}
-function createOwnerPanel(){return panel("ZYPhor Salas — Owner Panel","<:cadeado:1585550920127746099> Painel global do proprietário. Administre créditos e consulte o estado do sistema.",[
- row(button("zs:owner:grant","Dar salas grátis",ButtonStyle.Success,"confirmar"),button("zs:owner:balance","Consultar saldo API",ButtonStyle.Secondary,"estatstica")),
- row(button("zs:owner:maintenance","Alternar manutenção",ButtonStyle.Secondary,"alerta"),button("zs:owner:summary","Resumo global",ButtonStyle.Secondary,"listar"))
-]);}
-function createRoomModePanel(){return panel("Criar sala","<:modo:1585550929837424672> Escolha o modo de jogo. O modo 4x4 com armas específicas depende de suporte confirmado pela API Nix.",[
- row(button("zs:create:ap_padrao","1x1 Normal",ButtonStyle.Primary,"sala"),button("zs:create:gelo_inf","1x1 Gelo Infinito",ButtonStyle.Primary,"granadadegel"))
-]);}
-function createRoomConfirmPanel(mode){return panel("Confirmar criação","<:alerta:1585550935541678221> Modo escolhido: **"+mode+"**\nA criação utilizará 1 crédito. Configure senha e tempo de GO.",[
- row(button("zs:room:confirm:"+mode,"Configurar e criar",ButtonStyle.Success,"confirmar"),button("zs:room:cancel","Cancelar",ButtonStyle.Danger,"cancelar"))
-]);}
-module.exports={panel,createHomePanel,createOwnerPanel,createRoomModePanel,createRoomConfirmPanel};
+const {EmbedBuilder,ActionRowBuilder,ButtonBuilder,ButtonStyle,StringSelectMenuBuilder}=require("discord.js");const c=require("./config");
+const em=n=>({id:c.emojis[n]});
+function home(){return {embeds:[new EmbedBuilder().setColor(0x25292e).setTitle("ZYPhor Salas • Configuração").setDescription("Configure os canais e responsáveis deste servidor.")],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("cfg:channels").setLabel("Canais").setEmoji(em("logs")).setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId("cfg:managers").setLabel("Gerentes").setEmoji(em("listar")).setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId("cfg:price").setLabel("Preço").setEmoji(em("saldo")).setStyle(ButtonStyle.Secondary))]};}
+function owner(){return {embeds:[new EmbedBuilder().setColor(0x25292e).setTitle("ZYPhor Salas • Owner Panel").setDescription("Painel global do proprietário.")],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("own:grant").setLabel("Dar créditos").setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId("own:price").setLabel("Preço global").setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId("own:sales").setLabel("Vendas").setStyle(ButtonStyle.Secondary))]};}
+function buy(){return {embeds:[new EmbedBuilder().setColor(0x25292e).setTitle("Comprar salas").setDescription("Escolha a quantidade para gerar um PIX.")],components:[new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("buy:qty").setPlaceholder("Quantidade").addOptions([1,5,10,15,20,30].map(n=>({label:n+" sala(s)",value:String(n)}))))]};}
+module.exports={home,owner,buy};
