@@ -19,6 +19,6 @@ async function execute(interaction) {
     return g;
   });
   await interaction.reply({content:"Configuração salva. O painel de controle está abaixo.",flags:MessageFlags.Ephemeral});
-  await interaction.followUp({ ...panels.createHomePanel(),flags:MessageFlags.Ephemeral }).catch(async()=>{});
+  await interaction.followUp({ ...panels.home(),flags:MessageFlags.Ephemeral }).catch(async()=>{});
 }
 module.exports={data,execute};
