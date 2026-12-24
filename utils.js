@@ -1,98 +1,28 @@
-
 "use strict";
 
 const { PermissionFlagsBits } = require("discord.js");
+const config = require("./config");
 
-function isOwner(guild, userId) {
-  return guild.ownerId === userId;
+function isOwner(userId) {
+  return Boolean(config.ownerId) && String(userId) === String(config.ownerId);
 }
-
-function hasPermission(member, permission) {
-  return member.permissions.has(permission);
+function isAdmin(member) {
+  return Boolean(member?.permissions?.has(PermissionFlagsBits.Administrator));
 }
-
-function isAdministrator(member) {
-  return hasPermission(member, PermissionFlagsBits.Administrator);
+function canManageGuild(member, guildData) {
+  if (!member) return false;
+  return isOwner(member.id) || isAdmin(member) ||
+    (guildData?.managers || []).includes(member.id);
 }
-
-function hasAnyRole(member, roleIds = []) {
-  return member.roles.cache.some(role => roleIds.includes(role.id));
+function safeText(value, max = 1000) {
+  return String(value ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, max);
 }
-
-function canManageConfig(guild, member, data) {
-  if (!guild || !member || !data) return false;
-
-  if (isOwner(guild, member.id)) {
-    return true;
-  }
-
-  if (isAdministrator(member)) {
-    return true;
-  }
-
-  const managerRoles = data.permissions?.configManagers || [];
-
-  return hasAnyRole(member, managerRoles);
+function errorMessage(error) {
+  const status = error?.status;
+  if (status === 401) return "Token da Nix API ausente ou inválido.";
+  if (status === 403) return "O token da Nix API não tem permissão.";
+  if (status === 429) return "Limite da API atingido. Tente novamente em instantes.";
+  if (status === 503) return "A API está temporariamente indisponível.";
+  return safeText(error?.message || "Erro desconhecido.", 300);
 }
-
-function canManageTickets(member, data) {
-  if (!member || !data) return false;
-
-  if (isAdministrator(member)) {
-    return true;
-  }
-
-  const supportRoles = data.permissions?.supportRoles || [];
-
-  return hasAnyRole(member, supportRoles);
-}
-
-function canModerate(member, data) {
-  if (!member || !data) return false;
-
-  if (isAdministrator(member)) {
-    return true;
-  }
-
-  const staffRoles = data.permissions?.staffRoles || [];
-
-  return hasAnyRole(member, staffRoles);
-}
-
-function createLog(title, description) {
-  return {
-    title,
-    description,
-    timestamp: new Date().toISOString()
-  };
-}
-
-function formatDate(date = new Date()) {
-  return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short"
-  }).format(date);
-}
-
-function safeText(value, maxLength = 2000) {
-  if (typeof value !== "string") {
-    return "";
-  }
-
-  return value
-    .replace(/\u0000/g, "")
-    .slice(0, maxLength);
-}
-
-module.exports = {
-  isOwner,
-  hasPermission,
-  isAdministrator,
-  hasAnyRole,
-  canManageConfig,
-  canManageTickets,
-  canModerate,
-  createLog,
-  formatDate,
-  safeText
-};
+module.exports = { isOwner, isAdmin, canManageGuild, safeText, errorMessage };
