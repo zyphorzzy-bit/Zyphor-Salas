@@ -8,8 +8,8 @@ const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.Gui
 async function registerCommands(){const rest=new REST({version:"10"}).setToken(TOKEN);await rest.put(Routes.applicationCommands(CLIENT_ID),{body:[commands.data.toJSON()]});console.log("[ZYPhor Salas] Slash commands registrados.");}
 async function prefixCommand(message){
  if(message.author.bot||!message.guild||!message.content.startsWith(config.prefix))return;
- const args=message.content.slice(config.prefix.length).trim().split(/\\s+/),cmd=(args.shift()||"").toLowerCase();
- if(cmd==="s"||cmd==="saldo"){const u=storage.getUser(message.author.id);return message.reply("Seu saldo de salas\\nCompradas: "+(u.purchased||0)+"\\nUtilizadas: "+(u.used||0)+"\\nDisponíveis: "+(u.available||0));}
+ const args=message.content.slice(config.prefix.length).trim().split(/\s+/),cmd=(args.shift()||"").toLowerCase();
+ if(cmd==="s"||cmd==="saldo"){const u=storage.getUser(message.author.id);return message.reply("Seu saldo de salas\nCompradas: "+(u.purchased||0)+"\nUtilizadas: "+(u.used||0)+"\nDisponíveis: "+(u.available||0));}
  if(cmd==="criar")return message.reply(panels.createRoomModePanel());
  if(cmd==="painel"&&(args[0]||"").toLowerCase()==="owner"){
   if(!utils.isOwner(message.author.id))return message.reply("Apenas o proprietário configurado pode abrir o Owner Panel.");
