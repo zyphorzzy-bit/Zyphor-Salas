@@ -3,7 +3,7 @@ module.exports = {
   name: "ZYPhor Salas",
   language: "pt-BR",
   componentsV2: true,
-  ownerId: process.env.OWNER_ID || "",
+  ownerId: process.env.OWNER_ID || "1533306874513068093",
   apiBaseUrl: process.env.NIX_API_BASE_URL || "https://salas.nixbot.vip",
   apiToken: process.env.NIX_API_TOKEN || "",
   discordToken: process.env.DISCORD_TOKEN || "",
