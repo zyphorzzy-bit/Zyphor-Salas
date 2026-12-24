@@ -1,133 +1,34 @@
-
 "use strict";
-
-const {
-  ContainerBuilder,
-  TextDisplayBuilder,
-  SeparatorBuilder,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  MessageFlags
-} = require("discord.js");
-
-const config = require("./config");
-
-function createPanel(title, description = "") {
-  const container = new ContainerBuilder();
-
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(
-      `# ${config.emojis.zayra1} ${title}\n${description}`
-    )
-  );
-
-  return {
-    flags: MessageFlags.IsComponentsV2,
-    components: [container]
-  };
+const { ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require("discord.js");
+function button(id,label,style=ButtonStyle.Secondary) { return new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style); }
+function row(...items) { return new ActionRowBuilder().addComponents(items); }
+function panel(title,body,rows=[]) {
+  const box=new ContainerBuilder();
+  box.addTextDisplayComponents(new TextDisplayBuilder().setContent("# "+title+"\n"+body));
+  box.addSeparatorComponents(new SeparatorBuilder());
+  return { flags: MessageFlags.IsComponentsV2, components:[box,...rows] };
 }
-
-function addSeparator(container) {
-  container.addSeparatorComponents(
-    new SeparatorBuilder()
-  );
-
-  return container;
-}
-
-function createButton(customId, label, emoji = null) {
-  const button = new ButtonBuilder()
-    .setCustomId(customId)
-    .setLabel(label)
-    .setStyle(ButtonStyle.Secondary);
-
-  if (emoji) {
-    button.setEmoji(emoji);
-  }
-
-  return button;
-}
-
-function createButtonRow(...buttons) {
-  return new ActionRowBuilder().addComponents(buttons);
-}
-
-function createBackButton() {
-  return createButton(
-    "zayra:back",
-    "Voltar",
-    config.emojis.voltarEsquerda
-  );
-}
-
 function createHomePanel() {
-  const container = new ContainerBuilder();
-
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(
-      `# ${config.emojis.zayra1} ZAYRA — Configuração\n` +
-      "Configure os sistemas do seu servidor pelos menus abaixo.\n\n" +
-      `${config.emojis.config} **Sistemas disponíveis**\n` +
-      "・Moderação\n" +
-      "・Tickets\n" +
-      "・Segurança\n" +
-      "・Instagram\n" +
-      "・Boas-vindas e despedidas\n" +
-      "・Publicações"
-    )
-  );
-
-  container.addSeparatorComponents(
-    new SeparatorBuilder()
-  );
-
-  return {
-    flags: MessageFlags.IsComponentsV2,
-    components: [
-      container,
-      createButtonRow(
-        createButton("zayra:moderation", "Moderação", config.emojis.escudo),
-        createButton("zayra:tickets", "Tickets", config.emojis.ticket),
-        createButton("zayra:security", "Segurança", config.emojis.cadeado),
-        createButton("zayra:instagram", "Instagram", config.emojis.filme)
-      ),
-      createButtonRow(
-        createButton("zayra:welcome", "Boas-vindas", config.emojis.sino),
-        createButton("zayra:publications", "Publicações", config.emojis.digital)
-      )
-    ]
-  };
+  return panel("ZYPhor Salas — Configuração","Configure os canais de salas e compras usando as opções do comando /config.\n\n**Canais atuais** são salvos individualmente por servidor.",[
+    row(button("zs:config:rooms","Canal de salas"),button("zs:config:sales","Canal de vendas")),
+    row(button("zs:config:logs","Canal de logs"),button("zs:config:status","Ver configuração"))
+  ]);
 }
-
-function createSimplePanel(title, description) {
-  const container = new ContainerBuilder();
-
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(
-      `# ${config.emojis.zayra1} ${title}\n${description}`
-    )
-  );
-
-  container.addSeparatorComponents(
-    new SeparatorBuilder()
-  );
-
-  return {
-    flags: MessageFlags.IsComponentsV2,
-    components: [
-      container,
-      createButtonRow(createBackButton())
-    ]
-  };
+function createOwnerPanel() {
+  return panel("ZYPhor Salas — Owner Panel","Painel global do proprietário. Use os controles para administrar créditos e consultar o estado do sistema.",[
+    row(button("zs:owner:grant","Dar salas grátis",ButtonStyle.Success),button("zs:owner:balance","Consultar saldo API")),
+    row(button("zs:owner:maintenance","Alternar manutenção"),button("zs:owner:summary","Resumo global"))
+  ]);
 }
-
-module.exports = {
-  createPanel,
-  addSeparator,
-  createButton,
-  createButtonRow,
-  createBackButton,
-  createHomePanel,
-  createSimplePanel
-};
+function createRoomModePanel() {
+  return panel("Criar sala","Escolha o modo de jogo. A opção 4x4 com armas específicas depende de suporte confirmado pela API Nix.",[
+    row(button("zs:create:ap_padrao","1x1 Normal",ButtonStyle.Primary),button("zs:create:gelo_inf","1x1 Gelo Infinito",ButtonStyle.Primary))
+  ]);
+}
+function createRoomConfirmPanel(mode) {
+  return panel("Confirmar criação","Modo escolhido: **"+mode+"**\nA criação utilizará 1 crédito. Configure senha e tempo de GO no formulário.",[
+    row(button("zs:room:confirm:"+mode,"Configurar e criar",ButtonStyle.Success),button("zs:room:cancel","Cancelar",ButtonStyle.Danger))
+  ]);
+}
+function createSimplePanel(title,description) { return panel(title,description,[row(button("zs:back","Voltar"))]); }
+module.exports={panel,createHomePanel,createOwnerPanel,createRoomModePanel,createRoomConfirmPanel,createSimplePanel};
