@@ -23,7 +23,7 @@ async function handleButton(i){
   }
   if(action==="summary"){
    const g=storage.getGlobal(),users=Object.keys(g.users||{}).length,sales=(g.sales||[]).length;
-   await i.reply({content:"Resumo global\\nUsuários com saldo: "+users+"\\nVendas registradas: "+sales+"\\nManutenção: "+(g.maintenance?"ativa":"desativada"),flags:MessageFlags.Ephemeral});return true;
+   await i.reply({content:"Resumo global\nUsuários com saldo: "+users+"\nVendas registradas: "+sales+"\nManutenção: "+(g.maintenance?"ativa":"desativada"),flags:MessageFlags.Ephemeral});return true;
   }
  }
  if(id.startsWith("zs:create:")){
@@ -64,7 +64,7 @@ async function handleModal(i){
    const roomId=String(room.session_id||room.room_id||room.id||room.data?.session_id||"não informado");
    await storage.update(d=>{const u=d.global.users[i.user.id]||{purchased:0,used:0,available:0};u.available=Math.max(0,u.available-1);u.used=(u.used||0)+1;d.global.users[i.user.id]=u;return d;});
    const guildData=i.guild?storage.getGuild(i.guild.id):null,channel=i.guild&&guildData?.roomChannelId?await i.guild.channels.fetch(guildData.roomChannelId).catch(()=>null):null;
-   const msg="SALA CRIADA\\nCriador: <@"+i.user.id+">\\nModo: "+mode+"\\nID: "+roomId+"\\nSenha: "+password+"\\nGO: "+go+" min";
+   const msg="SALA CRIADA\nCriador: <@"+i.user.id+">\nModo: "+mode+"\nID: "+roomId+"\nSenha: "+password+"\nGO: "+go+" min";
    if(channel?.isTextBased())await channel.send(msg);
    await i.editReply("Sala criada! ID: "+roomId+". 1 crédito foi utilizado.");
   }catch(e){await i.editReply("Não foi possível criar a sala: "+utils.errorMessage(e));}
