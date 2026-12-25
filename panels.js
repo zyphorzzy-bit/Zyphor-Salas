@@ -56,7 +56,7 @@ function createOwnerPanel(settings = {}) {
     emoji("rank") + " ZYPhor Salas  |  Owner Panel",
     emoji("info") + " **Painel global exclusivo do proprietário.**\n\n" +
     emoji("valor") + " **Preço por sala:** R$ " + price.toFixed(2).replace(".", ",") + "\n" +
-    emoji("pix") + " **Pix:** " + (pixConfigured ? "Configurado" : "Não configurado") + "\\n" + emoji("users") + " **Recebedor:** " + String(receiver).slice(0, 80) + "\\n\\n" + emoji("aviso") + " As compras ficam pendentes até a conferência do pagamento pelo proprietário.",
+    emoji("pix") + " **Pix:** " + (pixConfigured ? "Configurado" : "Não configurado") + "\n" + emoji("users") + " **Recebedor:** " + String(receiver).slice(0, 80) + "\n\n" + emoji("aviso") + " As compras ficam pendentes até a conferência do pagamento pelo proprietário.",
     [
       createButtonRow(
         createButton("zsowner:price", "Definir preço", ButtonStyle.Primary, "valor"),
