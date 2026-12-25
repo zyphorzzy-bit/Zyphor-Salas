@@ -1,0 +1,51 @@
+"use strict";
+const {SlashCommandBuilder,MessageFlags,ActionRowBuilder,StringSelectMenuBuilder}=require("discord.js");
+const config=require("./config");
+const panels=require("./panels");
+const OWNER_ID="1533306874513068093";
+const configCommand=new SlashCommandBuilder().setName("config").setDescription("Central global de configuração do ZYPhor Salas");
+const createCommand=new SlashCommandBuilder().setName("criar").setDescription("Escolher um modo e registrar uma sala");
+const allData=[configCommand,createCommand];
+async function api(path){
+ if(!config.api.baseUrl||!config.api.key) throw new Error("A API central não está configurada na hospedagem.");
+ const response=await fetch(config.api.baseUrl.replace(/\/+$/,"")+path,{headers:{Authorization:"Bearer "+config.api.key},signal:AbortSignal.timeout(12000)});
+ const payload=await response.json().catch(()=>({}));
+ if(!response.ok) throw new Error(payload.message||"Erro HTTP "+response.status);
+ return payload;
+}
+async function listModes(){const p=await api("/v1/modes?limit=100");return Array.isArray(p.modes)?p.modes:[];}
+async function getMode(id){const modes=await listModes(),n=String(id).trim().toLocaleLowerCase("pt-BR");return modes.find(m=>String(m.id||"").toLocaleLowerCase("pt-BR")===n||String(m.name||"").toLocaleLowerCase("pt-BR")===n)||null;}
+async function execute(i){
+ if(i.commandName==="config"){
+  if(i.user.id!==OWNER_ID)return i.reply({content:"Acesso negado. /config é exclusivo do proprietário global.",flags:MessageFlags.Ephemeral});
+  if(!i.guild)return i.reply({content:"Use /config dentro de um servidor.",flags:MessageFlags.Ephemeral});
+  return i.reply({...panels.createHomePanel(i.guild.name),flags:MessageFlags.Ephemeral|MessageFlags.IsComponentsV2});
+ }
+ if(i.commandName==="criar"){
+  if(!i.guild)return i.reply({content:"Use /criar dentro de um servidor.",flags:MessageFlags.Ephemeral});
+  await i.deferReply({flags:MessageFlags.Ephemeral});
+  try{
+   const modes=await listModes();if(!modes.length)return i.editReply("Não há modos cadastrados na API.");
+   const menu=new StringSelectMenuBuilder().setCustomId("zyphor:create-mode").setPlaceholder("Escolha o modo").setMinValues(1).setMaxValues(1)
+    .addOptions(modes.slice(0,25).map(m=>({label:String(m.name||m.id).slice(0,100),value:String(m.id).slice(0,100),description:("ID: "+m.id).slice(0,100)})));
+   return i.editReply({content:"## ZYPhor Salas — Criar sala\nPainel privado: selecione o modo desejado.",components:[new ActionRowBuilder().addComponents(menu)]});
+  }catch(e){return i.editReply("Não consegui carregar os modos: "+String(e.message).slice(0,250));}
+ }
+ return false;
+}
+async function executePrefix(message){
+ if(!message.guild||message.author.bot)return false;
+ const match=message.content.trim().match(/^!c\s+(.+)$/i);if(!match)return false;
+ try{const mode=await getMode(match[1]);await message.reply(mode?panels.createModePanel(mode):panels.createModeNotFoundPanel(match[1]));}
+ catch(e){await message.reply("Não consegui consultar os modos: "+String(e.message).slice(0,250));}
+ return true;
+}
+async function handleComponent(i){
+ if(!i.isStringSelectMenu()||i.customId!=="zyphor:create-mode")return false;
+ if(!i.guild)return i.reply({content:"Use este seletor dentro de um servidor.",flags:MessageFlags.Ephemeral});
+ await i.deferUpdate();
+ try{const mode=await getMode(i.values[0]);if(!mode)return i.editReply({content:"Modo não encontrado. Execute /criar novamente.",components:[]});
+ return i.editReply({...panels.createModePanel(mode),flags:MessageFlags.Ephemeral|MessageFlags.IsComponentsV2});}
+ catch(e){return i.editReply({content:"Falha ao carregar o modo: "+String(e.message).slice(0,250),components:[]});}
+}
+module.exports={data:configCommand,allData,execute,executePrefix,handleComponent};
