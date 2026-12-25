@@ -26,7 +26,7 @@ const SYSTEMS = {
   permissions: { title: "Permissões", description: "Defina os cargos gestores que podem abrir e alterar o /config neste servidor." },
   logs: { title: "Registros", description: "Escolha o canal que receberá os registros do sistema." },
   tickets: { title: "Tickets", description: "Configure a categoria, o canal do painel, a equipe e o modo de abertura dos tickets." },
-  verification: { title: "Verificação por ticket", description: "Configure a categoria privada, a equipe responsável, o canal do painel e o cargo de verificado." },
+  verification: { title: "Verificação", description: "Configure o fluxo independente de verificação por DM, o canal do painel e o cargo de verificado." },
   profile: { title: "Perfil do ZYPhor Salas", description: "Personalize o perfil do bot somente neste servidor." }
 };
 
@@ -148,7 +148,7 @@ async function handleButton(interaction) {
   }
   if (action === "tickets") {
     const menu = settingsMenu("tickets-choice", "O que deseja configurar?", [
-      {label:"Ativar sistema",value:"enable"},{label:"Desativar sistema",value:"disable"},{label:"Ativar sistema",value:"enable"},{label:"Desativar sistema",value:"disable"},{label:"Categoria",value:"category"},{label:"Canal do painel",value:"panel"},
+      {label:"Ativar sistema",value:"enable"},{label:"Desativar sistema",value:"disable"},{label:"Categoria",value:"category"},{label:"Canal do painel",value:"panel"},
       {label:"Equipe de atendimento",value:"staff"},{label:"Modo de abertura",value:"mode"},{label:"Aparência do painel",value:"appearance"},{label:"Adicionar assunto + emoji",value:"topic-add"},{label:"Editar emoji dos assuntos",value:"topic-emoji"},{label:"Remover assunto",value:"topic-remove"},{label:"Publicar painel de tickets",value:"publish"}
     ]);
     await interaction.reply({content:"**Tickets** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
