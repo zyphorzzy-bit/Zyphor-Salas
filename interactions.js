@@ -148,7 +148,7 @@ async function handleButton(interaction) {
   }
   if (action === "tickets") {
     const menu = settingsMenu("tickets-choice", "O que deseja configurar?", [
-      {label:"Categoria",value:"category"},{label:"Canal do painel",value:"panel"},
+      {label:"Ativar sistema",value:"enable"},{label:"Desativar sistema",value:"disable"},{label:"Categoria",value:"category"},{label:"Canal do painel",value:"panel"},
       {label:"Equipe de atendimento",value:"staff"},{label:"Modo de abertura",value:"mode"},{label:"Aparência do painel",value:"appearance"},{label:"Adicionar assunto + emoji",value:"topic-add"},{label:"Editar emoji dos assuntos",value:"topic-emoji"},{label:"Remover assunto",value:"topic-remove"},{label:"Publicar painel de tickets",value:"publish"}
     ]);
     await interaction.reply({content:"**Tickets** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
@@ -156,7 +156,7 @@ async function handleButton(interaction) {
   }
   if (action === "verification") {
     const menu = settingsMenu("verification-choice", "O que deseja configurar?", [
-      {label:"Canal do painel",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Foto/banner do painel",value:"image"},{label:"Publicar painel",value:"publish"}
+      {label:"Ativar sistema",value:"enable"},{label:"Desativar sistema",value:"disable"},{label:"Canal do painel",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Foto/banner do painel",value:"image"},{label:"Publicar painel",value:"publish"}
     ]);
     await interaction.reply({content:"**Verificação** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
@@ -233,7 +233,7 @@ async function handleButton(interaction) {
   }
 
   const data = storage.getGuild(interaction.guild.id);
-  if (!utils.canManageConfig(interaction.guild, interaction.member, data)) {
+  if (!canConfigure(interaction)) {
     await interaction.reply({ content: "Você não tem permissão para usar este painel.", flags: MessageFlags.Ephemeral });
     return true;
   }
@@ -353,7 +353,7 @@ async function handleInteraction(interaction) {
           await interaction.reply({content:"Selecione a configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
           return true;
         }
-        if (key === "tickets-choice" && value === "publish") {
+        if (key === "tickets-choice" && (value === "enable" || value === "disable")) {\n          await storage.updateGuild(interaction.guild.id,d=>{d.systems.tickets.enabled=value==="enable";return d;});\n          await interaction.reply({content:"Sistema de tickets "+(value==="enable"?"ativado":"desativado")+".",flags:MessageFlags.Ephemeral}); return true;\n        }\n        if (key === "tickets-choice" && value === "publish") {
           try {
             const channel = await ticketSystem.publishConfiguredPanel(interaction.guild, "tickets");
             await interaction.reply({content:"Painel de tickets publicado em " + channel + ".",flags:MessageFlags.Ephemeral});
@@ -445,7 +445,7 @@ async function handleInteraction(interaction) {
           await interaction.showModal(modal);
           return true;
         }
-        if (key === "verification-choice" && value === "publish") {
+        if (key === "verification-choice" && (value === "enable" || value === "disable")) {\n          await storage.updateGuild(interaction.guild.id,d=>{d.systems.verification.enabled=value==="enable";return d;});\n          await interaction.reply({content:"Sistema de verificação "+(value==="enable"?"ativado":"desativado")+".",flags:MessageFlags.Ephemeral}); return true;\n        }\n        if (key === "verification-choice" && value === "publish") {
           try {
             const channel = await ticketSystem.publishConfiguredPanel(interaction.guild, "verification");
             await interaction.reply({content:"Painel de verificação publicado em " + channel + ".",flags:MessageFlags.Ephemeral});
@@ -638,7 +638,7 @@ async function handleInteraction(interaction) {
     }
     if (interaction.isRoleSelectMenu() && interaction.customId === "zyphor:config-managers") {
       const data = storage.getGuild(interaction.guild.id);
-      if (!utils.canManageConfig(interaction.guild, interaction.member, data)) {
+      if (!canConfigure(interaction)) {
         await interaction.reply({ content: "Você não tem permissão para alterar gestores.", flags: MessageFlags.Ephemeral });
         return true;
       }
