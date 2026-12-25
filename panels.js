@@ -44,7 +44,6 @@ function createHomePanel(guildName = "servidor") {
         createButton("zyphor:tickets", "Tickets", ButtonStyle.Secondary, "ticket"),
         createButton("zyphor:rooms", "Salas e modos", ButtonStyle.Secondary, "modos")
       ),
-      createButtonRow(createButton("zyphor:permissions", "Gestores", ButtonStyle.Secondary, "users")),
       createButtonRow(createButton("zyphor:back", "Atualizar painel", ButtonStyle.Secondary, "atualizar"))
     ]
   );
