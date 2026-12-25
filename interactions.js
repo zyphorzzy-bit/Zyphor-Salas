@@ -63,6 +63,20 @@ function settingsMenu(id, placeholder, options) {
   return new StringSelectMenuBuilder().setCustomId("zyphor:set:" + id)
     .setPlaceholder(placeholder).addOptions(...options);
 }
+
+async function storeApi(path, method = "GET", body) {
+  if (!config.api.baseUrl || !config.api.key) throw new Error("A API central não está configurada.");
+  const response = await fetch(config.api.baseUrl.replace(/\/+$/, "") + path, {
+    method,
+    headers: { Authorization: "Bearer " + config.api.key, ...(body ? { "Content-Type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(12000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || "Falha na API (HTTP " + response.status + ").");
+  return payload;
+}
+
 async function sendLog(guild, content) {
   try {
     const channelId = storage.getGuild(guild.id).systems?.logs?.channelId;
@@ -99,6 +113,47 @@ async function handleButton(interaction) {
       return true;
     }
     const ownerAction = interaction.customId.slice("zsowner:".length);
+
+    const purchaseAction = ownerAction.match(/^(approve|reject):([0-9a-f-]{36})$/i);
+    if (purchaseAction) {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      try {
+        const result = await storeApi("/v1/purchases/" + purchaseAction[2] + "/" + purchaseAction[1], "POST", {});
+        const purchase = result.purchase;
+        if (purchaseAction[1] === "approve" && purchase.platform === "discord") {
+          const user = await interaction.client.users.fetch(purchase.userId).catch(() => null);
+          if (user) await user.send("Pagamento confirmado: " + purchase.quantity + " salas adicionadas ao seu saldo.").catch(() => {});
+        }
+        return interaction.editReply(purchaseAction[1] === "approve" ? "Compra confirmada e saldo creditado." : "Compra recusada.");
+      } catch (error) { return interaction.editReply("Falha: " + String(error.message).slice(0, 200)); }
+    }
+
+
+    if (ownerAction === "pix") {
+      const modal = new ModalBuilder().setCustomId("zsowner:pix-submit").setTitle("Configurar Pix");
+      const key = new TextInputBuilder().setCustomId("pixKey").setLabel("Chave Pix").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(120);
+      const receiver = new TextInputBuilder().setCustomId("pixReceiver").setLabel("Nome do recebedor").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80);
+      const city = new TextInputBuilder().setCustomId("pixCity").setLabel("Cidade").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(25).setValue("BRASIL");
+      modal.addComponents(new ActionRowBuilder().addComponents(key), new ActionRowBuilder().addComponents(receiver), new ActionRowBuilder().addComponents(city));
+      await interaction.showModal(modal);
+      return true;
+    }
+    if (ownerAction === "purchases") {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      try {
+        const result = await storeApi("/v1/purchases");
+        const pending = (result.purchases || []).filter(item => item.status === "pending").slice(0, 5);
+        const text = pending.length ? pending.map(item => "・" + item.id.slice(0, 8) + " — " + item.platform + " " + item.userId + " — " + item.quantity + " salas — R$ " + Number(item.amount).toFixed(2).replace(".", ",")).join("\n") : "Nenhuma compra pendente.";
+        const container = new ContainerBuilder();
+        container.addTextDisplayComponents(new TextDisplayBuilder().setContent("# Compras pendentes\n" + text + "\n\nConfirme somente após verificar o recebimento no banco."));
+        const rows = pending.map(item => new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setCustomId("zsowner:approve:" + item.id).setLabel("Confirmar " + item.id.slice(0, 5)).setStyle(ButtonStyle.Success),
+          new ButtonBuilder().setCustomId("zsowner:reject:" + item.id).setLabel("Recusar").setStyle(ButtonStyle.Danger)
+        ));
+        return interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [container, ...rows] });
+      } catch (error) { return interaction.editReply("Falha ao carregar compras: " + String(error.message).slice(0, 200)); }
+    }
+
     if (ownerAction === "price") {
       const modal = new ModalBuilder().setCustomId("zsowner:price-submit").setTitle("Preço por sala");
       const price = new TextInputBuilder().setCustomId("price").setLabel("Preço em reais (ex.: 1.50)").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(12);
@@ -117,7 +172,8 @@ async function handleButton(interaction) {
       return true;
     }
     if (ownerAction === "refresh") {
-      await interaction.update({ ...panels.createOwnerPanel(storage.getGlobal()), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
+      const result = await storeApi("/v1/store");
+      await interaction.update({ ...panels.createOwnerPanel(result.store || {}), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
       return true;
     }
     return true;
@@ -673,6 +729,17 @@ async function handleInteraction(interaction) {
       await interaction.update({ content: "Cargo de recompensa salvo nas configurações globais. A entrega automática ainda depende da integração de pagamento.", components: [] });
       return true;
     }
+
+    if (interaction.isModalSubmit() && interaction.customId === "zsowner:pix-submit") {
+      if (interaction.user.id !== ticketSystem.OWNER_ID) { await interaction.reply({ content: "Acesso negado.", flags: MessageFlags.Ephemeral }); return true; }
+      const pixKey = interaction.fields.getTextInputValue("pixKey").trim();
+      const pixReceiver = interaction.fields.getTextInputValue("pixReceiver").trim();
+      const pixCity = interaction.fields.getTextInputValue("pixCity").trim();
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      try { await storeApi("/v1/store", "PUT", { pixKey, pixReceiver, pixCity }); return interaction.editReply("Dados Pix salvos na API central."); }
+      catch (error) { return interaction.editReply("Erro ao salvar Pix: " + String(error.message).slice(0, 200)); }
+    }
+
     if (interaction.isModalSubmit() && interaction.customId === "zsowner:price-submit") {
       if (interaction.user.id !== ticketSystem.OWNER_ID) {
         await interaction.reply({ content: "Acesso negado.", flags: MessageFlags.Ephemeral });
@@ -684,8 +751,9 @@ async function handleInteraction(interaction) {
         await interaction.reply({ content: "Informe um preço válido entre R$ 0,00 e R$ 100.000,00.", flags: MessageFlags.Ephemeral });
         return true;
       }
-      storage.updateGlobal(data => { data.roomPrice = Math.round(price * 100) / 100; return data; });
-      await interaction.reply({ content: "Preço por sala salvo: R$ " + (Math.round(price * 100) / 100).toFixed(2).replace(".", ",") + ".", flags: MessageFlags.Ephemeral });
+      try { await storeApi("/v1/store", "PUT", { roomPrice: Math.round(price * 100) / 100 }); }
+      catch (error) { await interaction.reply({ content: "Erro ao salvar preço: " + String(error.message).slice(0, 200), flags: MessageFlags.Ephemeral }); return true; }
+      await interaction.reply({ content: "Preço por sala salvo na API: R$ " + (Math.round(price * 100) / 100).toFixed(2).replace(".", ",") + ".", flags: MessageFlags.Ephemeral });
       return true;
     }
     if (interaction.isButton()) return await handleButton(interaction);
