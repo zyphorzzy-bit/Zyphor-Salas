@@ -5,7 +5,7 @@ const path = require("node:path");
 const config = require("./config");
 
 const serverDirectory = path.resolve(config.storage.guilds);
-const backupDirectory = path.resolve(config.storage.backups);
+const backupDirectory = path.resolve(config.storage.backups);\nconst globalFile = path.resolve("./storage/global.json");
 const queues = new Map();
 
 function ensureDirectories() {
@@ -68,6 +68,6 @@ async function updateGuild(guildId, updater) {
   finally { if (queues.get(guildId) === current) queues.delete(guildId); }
 }
 
-function getGuild(guildId) { return readGuild(guildId); }
+function getGuild(guildId) { return readGuild(guildId); }\n\nfunction getGlobal() {\n  ensureDirectories();\n  if (!fs.existsSync(globalFile)) return { roomPrice: 0, rewardGuildId: null, rewardRoleId: null };\n  try { return Object.assign({ roomPrice: 0, rewardGuildId: null, rewardRoleId: null }, JSON.parse(fs.readFileSync(globalFile, "utf8"))); }\n  catch (error) { throw new Error("Não foi possível ler as configurações globais: " + error.message); }\n}\n\nfunction updateGlobal(updater) {\n  ensureDirectories();\n  const current = getGlobal();\n  const next = updater(current) || current;\n  const temp = globalFile + ".tmp";\n  fs.writeFileSync(temp, JSON.stringify(next, null, 2), "utf8");\n  fs.renameSync(temp, globalFile);\n  return next;\n}
 
-module.exports = { ensureDirectories, defaultGuildData, getGuildPath, getGuild, readGuild, saveGuild, updateGuild };
+module.exports = { ensureDirectories, defaultGuildData, getGuildPath, getGuild, readGuild, saveGuild, updateGuild, getGlobal, updateGlobal };
