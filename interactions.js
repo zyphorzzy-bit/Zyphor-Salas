@@ -324,19 +324,24 @@ async function handleInteraction(interaction) {
             await interaction.reply({content:"Esse canal não está disponível. Abra a seleção novamente e escolha um canal de texto.",flags:MessageFlags.Ephemeral});
             return true;
           }
-          await storage.updateGuild(interaction.guild.id, d => {
+          const savedData = await storage.updateGuild(interaction.guild.id, d => {
             d.systems ||= {};
             if (key === "verification-channel") {
-              d.systems.verification ||= {};
-              d.systems.verification.channelId = selectedId;
+              d.systems.verification = { ...(d.systems.verification || {}), channelId: selectedId };
             } else {
-              d.systems.tickets ||= {};
-              d.systems.tickets.panelChannelId = selectedId;
+              d.systems.tickets = { ...(d.systems.tickets || {}), panelChannelId: selectedId };
             }
             return d;
           });
+          const persistedData = storage.getGuild(interaction.guild.id);
+          const persistedId = key === "verification-channel"
+            ? persistedData.systems?.verification?.channelId
+            : persistedData.systems?.tickets?.panelChannelId;
+          if (String(persistedId || "") !== selectedId) {
+            throw new Error("O Discord recebeu sua seleção, mas não consegui confirmar que o canal foi gravado no arquivo de configuração. Tente novamente.");
+          }
           await interaction.update({
-            content: (key === "verification-channel" ? "Canal de verificação salvo: " : "Canal do painel de tickets salvo: ") + selectedChannel.toString() + ". Agora use **Publicar painel** para enviar nesse canal.",
+            content: (key === "verification-channel" ? "Canal de verificação salvo e confirmado: " : "Canal do painel de tickets salvo e confirmado: ") + selectedChannel.toString() + ".",
             components: []
           });
           return true;
