@@ -67,10 +67,12 @@ async function executeOwnerPanel(interaction) {
 }
 
 async function showModePanel(target, identifier, ephemeral = false) {
-  const reply = payload => target.reply(ephemeral
-    ? { ...payload, flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 }
-    : payload
-  );
+  const reply = payload => {
+    const outgoing = { ...payload };
+    // /criar já foi deferido como ephemeral; editReply não deve tentar redefinir flags.
+    if (ephemeral) delete outgoing.flags;
+    return target.reply(outgoing);
+  };
 
   if (!identifier || identifier.length > 80) {
     return reply(panels.createSimplePanel(
