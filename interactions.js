@@ -163,7 +163,8 @@ async function handleButton(interaction) {
     }
     if (ownerAction === "guild") {
       storage.updateGlobal(data => { data.rewardGuildId = interaction.guild.id; data.rewardRoleId = null; return data; });
-      await interaction.update({ ...panels.createOwnerPanel(storage.getGlobal()), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
+      const result = await storeApi("/v1/store");
+      await interaction.update({ ...panels.createOwnerPanel({ ...storage.getGlobal(), ...(result.store || {}) }), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
       return true;
     }
     if (ownerAction === "role") {
@@ -173,7 +174,7 @@ async function handleButton(interaction) {
     }
     if (ownerAction === "refresh") {
       const result = await storeApi("/v1/store");
-      await interaction.update({ ...panels.createOwnerPanel(result.store || {}), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
+      await interaction.update({ ...panels.createOwnerPanel({ ...storage.getGlobal(), ...(result.store || {}) }), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
       return true;
     }
     return true;
