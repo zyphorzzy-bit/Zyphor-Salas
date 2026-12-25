@@ -46,14 +46,14 @@ async function showModePanel(target, identifier, ephemeral = false) {
   if (!identifier || identifier.length > 80) {
     return target.reply({
       content: "Informe o nome completo ou identificador de um modo cadastrado.",
-      ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {})
+      
     });
   }
 
   if (!config.api.baseUrl || !config.api.key) {
     return target.reply({
       content: "A integração com a API ainda não está configurada. Defina ZYPHOR_API e ZYPHOR_API_KEY nas variáveis do bot.",
-      ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {})
+      
     });
   }
 
@@ -85,7 +85,7 @@ async function showModePanel(target, identifier, ephemeral = false) {
     console.error("[ZYPhor Salas] Falha ao consultar modo:", error);
     return target.reply({
       content: "Não consegui consultar os modos na API agora. Confira a conexão e tente novamente.",
-      ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {})
+      
     });
   }
 }
