@@ -26,7 +26,8 @@ const SYSTEMS = {
   permissions: { title: "Permissões", description: "Defina os cargos gestores que podem abrir e alterar o /config neste servidor." },
   logs: { title: "Registros", description: "Escolha o canal que receberá os registros do sistema." },
   tickets: { title: "Tickets", description: "Configure a categoria, o canal do painel, a equipe e o modo de abertura dos tickets." },
-  verification: { title: "Verificação", description: "Configure o canal de verificação e o cargo concedido após a validação." }
+  verification: { title: "Verificação", description: "Configure o canal de verificação e o cargo concedido após a validação." },
+  profile: { title: "Perfil do Gojo", description: "Personalize nome, avatar, banner e bio do Gojo somente neste servidor." }
 };
 
 function canConfigure(interaction) {
@@ -110,7 +111,7 @@ async function handleButton(interaction) {
   }
 
   const action = interaction.customId.slice("zyphor:".length);
-  if (["rooms","logs","tickets","verification"].includes(action) && !canConfigure(interaction)) {
+  if (["rooms","logs","tickets","verification","profile"].includes(action) && !canConfigure(interaction)) {
     await interaction.reply({content:"Você não tem permissão para configurar este servidor.",flags:MessageFlags.Ephemeral});
     return true;
   }
@@ -140,6 +141,15 @@ async function handleButton(interaction) {
       {label:"Canal de verificação",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Foto/banner do painel",value:"image"},{label:"Publicar painel",value:"publish"}
     ]);
     await interaction.reply({content:"**Verificação** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+    return true;
+  }
+  if (action === "profile") {
+    const menu = settingsMenu("profile-choice", "O que deseja editar?", [
+      {label:"Nome no servidor",value:"nick"},{label:"Avatar do servidor",value:"avatar"},
+      {label:"Banner do servidor",value:"banner"},{label:"Bio do servidor",value:"bio"},
+      {label:"Editar perfil completo",value:"all"}
+    ]);
+    await interaction.reply({content:"**Perfil do Gojo neste servidor** — as alterações não mudam o perfil global do bot:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
   }
   const createMatch = action.match(/^room:create:([a-z0-9_-]{2,40})$/i);
@@ -359,6 +369,23 @@ async function handleInteraction(interaction) {
           await interaction.reply({content:"Selecione a opção:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
           return true;
         }
+        if (key === "profile-choice") {
+          const modal = new ModalBuilder().setCustomId("zyphor:set:profile-submit").setTitle("Perfil do Gojo neste servidor");
+          const current = storage.getGuild(interaction.guild.id).systems.profile || {};
+          const fields = [
+            new TextInputBuilder().setCustomId("nick").setLabel("Nome no servidor (até 32 caracteres)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(32),
+            new TextInputBuilder().setCustomId("bio").setLabel("Bio do servidor (até 190 caracteres)").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(190),
+            new TextInputBuilder().setCustomId("avatar").setLabel("URL HTTPS do avatar (opcional)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500),
+            new TextInputBuilder().setCustomId("banner").setLabel("URL HTTPS do banner (opcional)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500)
+          ];
+          if (current.nick) fields[0].setValue(current.nick);
+          if (current.bio) fields[1].setValue(current.bio);
+          if (current.avatarUrl) fields[2].setValue(current.avatarUrl);
+          if (current.bannerUrl) fields[3].setValue(current.bannerUrl);
+          modal.addComponents(...fields.map(field => new ActionRowBuilder().addComponents(field)));
+          await interaction.showModal(modal);
+          return true;
+        }
         if (key === "verification-choice" && value === "publish") {
           try {
             const channel = await ticketSystem.publishConfiguredPanel(interaction.guild, "verification");
@@ -402,7 +429,63 @@ async function handleInteraction(interaction) {
           return true;
         }
       }
-        if (interaction.isModalSubmit() && key === "tickets-appearance") {
+        if (interaction.isModalSubmit() && key === "profile-submit") {
+        const nick = interaction.fields.getTextInputValue("nick").trim();
+        const bio = interaction.fields.getTextInputValue("bio").trim();
+        const avatarUrl = interaction.fields.getTextInputValue("avatar").trim();
+        const bannerUrl = interaction.fields.getTextInputValue("banner").trim();
+        if (nick.length > 32 || bio.length > 190) {
+          await interaction.reply({content:"O nome aceita até 32 caracteres e a bio até 190.",flags:MessageFlags.Ephemeral});
+          return true;
+        }
+        for (const url of [avatarUrl, bannerUrl]) {
+          if (url && !/^https:\/\//i.test(url)) {
+            await interaction.reply({content:"As imagens precisam usar URLs HTTPS diretas.",flags:MessageFlags.Ephemeral});
+            return true;
+          }
+        }
+        await interaction.deferReply({flags:MessageFlags.Ephemeral});
+        async function imageData(url, label) {
+          if (!url) return null;
+          const parsed = new URL(url);
+          if (["localhost","127.0.0.1","0.0.0.0"].includes(parsed.hostname) || parsed.hostname.endsWith(".local")) throw new Error("URL de " + label + " inválida.");
+          const response = await fetch(url, {redirect:"error",signal:AbortSignal.timeout(15000)});
+          if (!response.ok) throw new Error("Não consegui baixar o " + label + ".");
+          const type = (response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+          if (!["image/png","image/jpeg","image/webp","image/gif"].includes(type)) throw new Error("O " + label + " precisa ser PNG, JPG, WEBP ou GIF.");
+          const bytes = Buffer.from(await response.arrayBuffer());
+          if (!bytes.length || bytes.length > 8 * 1024 * 1024) throw new Error("O " + label + " precisa ter no máximo 8 MB.");
+          return "data:" + type + ";base64," + bytes.toString("base64");
+        }
+        try {
+          const body = {};
+          if (nick) body.nick = nick;
+          if (bio) body.bio = bio;
+          const avatar = await imageData(avatarUrl, "avatar");
+          const banner = await imageData(bannerUrl, "banner");
+          if (avatar) body.avatar = avatar;
+          if (banner) body.banner = banner;
+          if (!Object.keys(body).length) return interaction.editReply("Nenhuma alteração foi informada.");
+          const response = await fetch("https://discord.com/api/v10/guilds/" + interaction.guild.id + "/members/@me", {
+            method:"PATCH",
+            headers:{"Authorization":"Bot " + process.env.DISCORD_TOKEN,"Content-Type":"application/json"},
+            body:JSON.stringify(body),
+            signal:AbortSignal.timeout(15000)
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(payload.message || "O Discord recusou a alteração do perfil (HTTP " + response.status + ").");
+          await storage.updateGuild(interaction.guild.id, d => {
+            d.systems.profile ||= {};
+            Object.assign(d.systems.profile, {nick: nick || d.systems.profile.nick || "", bio: bio || d.systems.profile.bio || "", avatarUrl: avatarUrl || d.systems.profile.avatarUrl || "", bannerUrl: bannerUrl || d.systems.profile.bannerUrl || ""});
+            return d;
+          });
+          await sendLog(interaction.guild, "🪪 Perfil do Gojo atualizado neste servidor por " + interaction.user + ".");
+          return interaction.editReply("Perfil do Gojo atualizado neste servidor! O perfil global do bot não foi alterado.");
+        } catch (error) {
+          return interaction.editReply("Não consegui atualizar o perfil: " + String(error.message || error).slice(0, 250));
+        }
+      }
+      if (interaction.isModalSubmit() && key === "tickets-appearance") {
         const title = interaction.fields.getTextInputValue("title").trim();
         const description = interaction.fields.getTextInputValue("description").trim();
         const image = interaction.fields.getTextInputValue("image").trim();
