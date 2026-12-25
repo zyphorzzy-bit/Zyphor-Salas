@@ -7,7 +7,7 @@ module.exports = {
   componentsV2: true,
   buttonStyle: "Secondary",
   api: {
-    baseUrl: process.env.ZYPHOR_API_URL || "",
+    baseUrl: process.env.ZYPHOR_API || process.env.ZYPHOR_API_URL || "",
     key: process.env.API_KEY || ""
   },
   status: {
