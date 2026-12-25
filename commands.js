@@ -18,7 +18,7 @@ async function executeConfig(interaction) {
 }
 async function executePrefix(message) {
   if (!message.guild || message.author.bot) return false;
-  const match = message.content.match(/^!c\\s+(.+)$/i);
+  const match = message.content.match(/^!c\s+(.+)$/i);
   if (!match) return false;
   const identifier = match[1].trim();
   if (!identifier || identifier.length > 80) {
@@ -30,7 +30,7 @@ async function executePrefix(message) {
     return true;
   }
   try {
-    const baseUrl = config.api.baseUrl.replace(/\\/+$/, "");
+    const baseUrl = config.api.baseUrl.replace(/\/+$/, "");
     const response = await fetch(baseUrl + "/v1/modes?limit=100", {
       headers: { Authorization: "Bearer " + config.api.key },
       signal: AbortSignal.timeout(10000)
