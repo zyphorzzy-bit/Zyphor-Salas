@@ -138,7 +138,7 @@ async function handle(i) {
   if(id.startsWith("zs:copycode:")) {
     const guildId=id.split(":")[2], entry=pendingCodes.get(guildId+":"+i.user.id);
     if(!entry||entry.expires<Date.now()) return i.reply({content:"Código expirado. Volte ao servidor e solicite outro.",flags:MessageFlags.Ephemeral});
-    return i.reply({content:"Seu código: **"+entry.code+"**\nToque e segure o código para copiá-lo.",flags:MessageFlags.Ephemeral});
+    return i.reply({content:"Seu código: **"+entry.code+"**\nToque e segure o código para copiá-lo."});
   }
   if(!i.guild && id!=="zs:verify") return false;
   if(id==="zs:verify") {
