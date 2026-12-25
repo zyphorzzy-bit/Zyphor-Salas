@@ -140,9 +140,9 @@ async function handle(i) {
     pendingCodes.delete(key);
     return i.reply({content:"Verificação concluída! Cargo "+role+" concedido.",flags:MessageFlags.Ephemeral});
   }
-  if(!isOwner(i)) return i.reply({content:"Somente o proprietário autorizado pode configurar o bot.",flags:MessageFlags.Ephemeral});
   if(i.isButton() && i.customId.startsWith("zs:open:")) return openTicket(i,Number(i.customId.split(":")[2]));
   if(i.isStringSelectMenu() && i.customId==="zs:open-select") return openTicket(i,Number(i.values[0]));
+  if(!isOwner(i)) return i.reply({content:"Somente o proprietário autorizado pode configurar o bot.",flags:MessageFlags.Ephemeral});
   if(i.isModalSubmit() && i.customId==="zs:modal:topics") {
     const topic=i.fields.getTextInputValue("topic").trim();
     await save(i.guildId,d=>{if(d.systems.tickets.topics.length<25&&!d.systems.tickets.topics.includes(topic))d.systems.tickets.topics.push(topic);});
