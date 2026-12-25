@@ -209,7 +209,7 @@ async function publishConfiguredPanel(guild,type) {
   const payload=type==="tickets"?ticketPanel(settings):verifyPanel(settings);
   let panelMessage=null;
   if(settings.panelMessageId) panelMessage=await channel.messages.fetch(settings.panelMessageId).catch(()=>null);
-  if(panelMessage) await panelMessage.edit(payload);
+  if(panelMessage) await panelMessage.edit({components:payload.components});
   else {
     panelMessage=await channel.send(payload);
     await storage.updateGuild(guild.id,data=>{data.systems ||= {};data.systems[type] ||= {};data.systems[type].panelMessageId=panelMessage.id;return data;});
