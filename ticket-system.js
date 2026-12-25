@@ -213,7 +213,16 @@ async function publishConfiguredPanel(guild,type) {
   const settings=type==="tickets"?d.systems.tickets:d.systems.verification;
   const idKey=type==="tickets"?"panelChannelId":"channelId";
   const configuredId=String(settings[idKey]||"").trim();
-  if(!configuredId) throw new Error(type==="verification" ? "O canal de verificação não está gravado nas configurações deste servidor. Volte em /config → Verificação → Canal de verificação, selecione o canal e aguarde a confirmação de salvamento." : "O canal do painel de tickets não está gravado nas configurações deste servidor. Volte em /config → Tickets → Canal do painel e selecione o canal novamente.");
+  if(!configuredId) {
+    const filePath=storage.getGuildPath(guild.id);
+    console.error("[ZYPhor Salas] Canal do painel ausente na publicação:", JSON.stringify({
+      type, guildId:guild.id, cwd:process.cwd(), filePath,
+      systemsKeys:Object.keys(d.systems||{}),
+      verificationKeys:Object.keys(d.systems?.verification||{}),
+      ticketsKeys:Object.keys(d.systems?.tickets||{})
+    }));
+    throw new Error(type==="verification" ? "O Gojo não encontrou o canal salvo no arquivo de configuração que está usando. O registro técnico foi enviado aos logs do bot; envie esses logs para identificar se seleção e publicação estão usando arquivos/instâncias diferentes." : "O Gojo não encontrou o canal do painel de tickets no arquivo de configuração que está usando. O registro técnico foi enviado aos logs do bot.");
+  }
   const channel=await guild.channels.fetch(configuredId).catch(()=>null);
   if(!channel||channel.guildId!==guild.id||!channel.isTextBased()||!channel.isSendable()) {
     throw new Error("O canal salvo não existe mais ou o Gojo não pode enviar mensagens nele. Selecione novamente o canal em /config.");
