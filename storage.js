@@ -40,7 +40,20 @@ function readGuild(guildId) {
   try {
     const saved = JSON.parse(fs.readFileSync(filePath, "utf8"));
     if (saved.guildId !== guildId) throw new Error("O arquivo pertence a outro servidor.");
-    return Object.assign(defaultGuildData(guildId), saved);
+    const defaults = defaultGuildData(guildId);
+    const systems = { ...defaults.systems, ...(saved.systems || {}) };
+    for (const name of Object.keys(defaults.systems)) {
+      if (defaults.systems[name] && typeof defaults.systems[name] === "object" && !Array.isArray(defaults.systems[name])) {
+        systems[name] = { ...defaults.systems[name], ...(saved.systems?.[name] || {}) };
+      }
+    }
+    return {
+      ...defaults,
+      ...saved,
+      settings: { ...defaults.settings, ...(saved.settings || {}) },
+      permissions: { ...defaults.permissions, ...(saved.permissions || {}) },
+      systems
+    };
   } catch (error) {
     throw new Error("Não foi possível ler a configuração do servidor " + guildId + ": " + error.message);
   }
