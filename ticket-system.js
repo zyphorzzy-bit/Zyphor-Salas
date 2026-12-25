@@ -39,9 +39,10 @@ function setEmoji(button, value) {
 function buttonStyle(value) {
   return ({Primary:ButtonStyle.Primary,Secondary:ButtonStyle.Secondary,Success:ButtonStyle.Success,Danger:ButtonStyle.Danger})[value] || ButtonStyle.Success;
 }
-async function sendLog(guild, content) {
+async function sendLog(guild, content, type) {
   try {
-    const channelId = getConfig(guild.id).systems.logs?.channelId;
+    const systems = getConfig(guild.id).systems;
+    const channelId = (type && systems[type]?.logChannelId) || systems.logs?.channelId;
     const channel = channelId ? guild.channels.cache.get(channelId) : null;
     if (channel && channel.isTextBased() && channel.isSendable()) await channel.send({content});
   } catch (error) { console.error("[ZYPhor Salas] Falha ao registrar evento:", error); }
@@ -99,7 +100,7 @@ async function startVerification(i) {
   const dm=new ContainerBuilder();
   dm.addTextDisplayComponents(new TextDisplayBuilder().setContent("# Verificação — ZYPhor Salas\nServidor: **"+i.guild.name+"**\n\nSeu código privado:\n## `"+code+"`\nExpira em **5 minutos**. Não compartilhe."));
   const controls=row(new ButtonBuilder().setCustomId("zs:copycode:"+i.guildId).setLabel("Copiar código").setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId("zs:verify-enter:"+i.guildId).setLabel("Inserir código").setStyle(ButtonStyle.Success));
-  try { entry.dmMessage=await i.user.send({flags:MessageFlags.IsComponentsV2,components:[dm,controls]}); await i.reply({content:"Enviei seu código por mensagem privada. Confira sua DM.",flags:MessageFlags.Ephemeral}); await sendLog(i.guild,"🔐 Código de verificação enviado para "+i.user+"."); }
+  try { entry.dmMessage=await i.user.send({flags:MessageFlags.IsComponentsV2,components:[dm,controls]}); await i.reply({content:"Enviei seu código por mensagem privada. Confira sua DM.",flags:MessageFlags.Ephemeral}); await sendLog(i.guild,"🔐 Código de verificação enviado para "+i.user+".","verification"); }
   catch(error) { pendingCodes.delete(key); return i.reply({content:"Não consegui enviar DM. Ative mensagens privadas deste servidor e tente novamente.",flags:MessageFlags.Ephemeral}); }
 }
 async function openTicket(i, topicIndex) {
@@ -129,7 +130,7 @@ async function openTicket(i, topicIndex) {
   const mentions=(t.staffRoles||[]).map(id=>"<@&"+id+">").join(" ");
   panel.addTextDisplayComponents(new TextDisplayBuilder().setContent((mentions||"Equipe de atendimento")+"\nTicket aberto por "+i.user+"."));
   await channel.send({flags:MessageFlags.IsComponentsV2,components:[panel,controls],allowedMentions:{roles:t.staffRoles||[],users:[i.user.id]}});
-  await sendLog(i.guild,"🎫 Ticket aberto por "+i.user+" em "+channel+". Assunto: **"+topic+"**.");
+  await sendLog(i.guild,"🎫 Ticket aberto por "+i.user+" em "+channel+". Assunto: **"+topic+"**.","tickets");
   return i.reply({content:"Seu ticket foi criado: "+channel,flags:MessageFlags.Ephemeral});
 }
 function isStaff(member, roles) {
@@ -144,11 +145,11 @@ async function handleTicketControl(i) {
     if(parts[2]!=="unclaimed") return i.reply({content:"Este ticket já foi assumido por <@"+parts[2]+">.",flags:MessageFlags.Ephemeral});
     await i.channel.setTopic("zyphor-ticket:"+parts[1]+":"+i.user.id);
     await i.reply({content:"Atendimento assumido por "+i.user+".",allowedMentions:{users:[i.user.id]}});
-    await sendLog(i.guild,"🙋 Ticket "+i.channel+" assumido por "+i.user+".");
+    await sendLog(i.guild,"🙋 Ticket "+i.channel+" assumido por "+i.user+".","tickets");
     return true;
   }
   await i.reply({content:"Ticket encerrado por "+i.user+". Este canal será removido em 5 segundos."});
-  await sendLog(i.guild,"🔒 Ticket encerrado por "+i.user+" em "+i.channel+".");
+  await sendLog(i.guild,"🔒 Ticket encerrado por "+i.user+" em "+i.channel+".","tickets");
   setTimeout(()=>i.channel.delete("Ticket encerrado pela equipe").catch(()=>{}),5000);
   return true;
 }
@@ -173,7 +174,7 @@ async function handle(i) {
     if(!role) return i.reply({content:"O cargo de verificado ainda não foi configurado.",flags:MessageFlags.Ephemeral});
     const member=await guild.members.fetch(i.user.id);
     await member.roles.add(role,"Verificação concluída");
-    await sendLog(guild,"✅ "+i.user+" concluiu a verificação e recebeu o cargo **"+role.name+"**.");
+    await sendLog(guild,"✅ "+i.user+" concluiu a verificação e recebeu o cargo **"+role.name+"**.","verification");
     pendingCodes.delete(key);
     if(entry.dmMessage) await entry.dmMessage.delete().catch(()=>{});
     return i.reply({content:"Verificação concluída! Cargo "+role+" concedido.",flags:MessageFlags.Ephemeral});
@@ -205,7 +206,14 @@ async function publishConfiguredPanel(guild,type) {
   if(!channel||channel.guildId!==guild.id||!channel.isTextBased()||!channel.isSendable()) {
     throw new Error("O canal salvo não existe mais ou o ZYPhor Salas não pode enviar mensagens nele. Selecione novamente o canal em /config.");
   }
-  await channel.send(type==="tickets"?ticketPanel(settings):verifyPanel(settings));
+  const payload=type==="tickets"?ticketPanel(settings):verifyPanel(settings);
+  let panelMessage=null;
+  if(settings.panelMessageId) panelMessage=await channel.messages.fetch(settings.panelMessageId).catch(()=>null);
+  if(panelMessage) await panelMessage.edit(payload);
+  else {
+    panelMessage=await channel.send(payload);
+    await storage.updateGuild(guild.id,data=>{data.systems ||= {};data.systems[type] ||= {};data.systems[type].panelMessageId=panelMessage.id;return data;});
+  }
   return channel;
 }
 module.exports={adminPanel:()=>({content:"Use /config para configurar os sistemas.",flags:MessageFlags.Ephemeral}),handle,handlePrefix,OWNER_ID,publishConfiguredPanel};
