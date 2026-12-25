@@ -138,7 +138,7 @@ async function handle(i) {
   if(id.startsWith("zs:copycode:")) {
     const guildId=id.split(":")[2], entry=pendingCodes.get(guildId+":"+i.user.id);
     if(!entry||entry.expires<Date.now()) return i.reply({content:"Código expirado. Volte ao servidor e solicite outro.",flags:MessageFlags.Ephemeral});
-    return i.reply({content:"Seu código: **"+entry.code+"**\nToque e segure o código para copiá-lo."});
+    return i.reply({content:"Seu código de verificação:\n```"+entry.code+"```\nToque e segure o bloco para copiar."});
   }
   if(!i.guild && id!=="zs:verify") return false;
   if(id==="zs:verify") {
@@ -154,7 +154,7 @@ async function handle(i) {
     const code=String(Math.floor(100000+Math.random()*900000));
     pendingCodes.set(key,{code,expires:Date.now()+10*60*1000});
     const dm=new ContainerBuilder();
-    dm.addTextDisplayComponents(new TextDisplayBuilder().setContent("# Código de verificação\nServidor: **"+guild.name+"**\n\nSeu código é:\n## "+code+"\n\nEle expira em 10 minutos. Não compartilhe com ninguém."));
+    dm.addTextDisplayComponents(new TextDisplayBuilder().setContent("# Código de verificação\nServidor: **"+guild.name+"**\n\nCopie o código abaixo:\n```"+code+"```\nEle expira em 10 minutos. Não compartilhe com ninguém."));
     try {
       await i.user.send({flags:MessageFlags.IsComponentsV2,components:[dm,row(new ButtonBuilder().setCustomId("zs:copycode:"+guild.id).setLabel("Copiar código").setStyle(ButtonStyle.Primary))]});
     } catch {
