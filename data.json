@@ -1,14 +1,16 @@
-
 {
-  "version": 1,
+  "version": 2,
   "defaults": {
-    "prefix": "za.",
+    "prefix": "!",
     "language": "pt-BR",
     "buttonStyle": "Secondary",
     "componentsV2": true
   },
   "global": {
     "maintenance": false,
-    "premium": {}
+    "roomPrice": 0,
+    "storeMinimum": 100,
+    "initialRoomBonus": 10,
+    "initialBonusClaimed": {}
   }
 }
