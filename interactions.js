@@ -345,7 +345,9 @@ async function handleRoomModal(interaction, modeId) {
       if (!payload.pixEnabled || Number(payload.roomPrice) <= 0) return interaction.editReply("Seu saldo acabou, mas a loja ainda não está configurada pelo proprietário. Tente novamente mais tarde.");
       const menu = new StringSelectMenuBuilder().setCustomId("zsstore:buy-quantity").setPlaceholder("Escolha quantas salas deseja comprar").setMinValues(1).setMaxValues(1)
         .addOptions([5, 10, 25, 50, 100].map(q => ({ label: q + " salas", value: String(q), description: "Total: R$ " + (Number(payload.roomPrice || 0) * q).toFixed(2).replace(".", ",") })));
-      return interaction.editReply({ content: "## ZYPhor Salas — Saldo insuficiente\nSeu saldo acabou. Escolha um pacote para comprar mais salas." + (payload.pixEnabled ? "" : "\nO Pix ainda não foi configurado pelo proprietário."), components: [new ActionRowBuilder().addComponents(menu)] });
+      const panel = new ContainerBuilder();
+      panel.addTextDisplayComponents(new TextDisplayBuilder().setContent("# ZYPhor Salas — Saldo insuficiente\nSeu saldo acabou. Escolha um pacote para comprar mais salas."));
+      return interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [panel, new ActionRowBuilder().addComponents(menu)] });
     }
     return interaction.editReply("Não foi possível registrar a sala: " + String(payload.message || "erro da API").slice(0, 300));
   }
@@ -776,7 +778,9 @@ async function handleInteraction(interaction) {
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.message || "Não foi possível gerar a cobrança.");
-        return interaction.editReply("## ZYPhor Salas — Pix gerado\n**Pacote:** " + quantity + " salas\n**Valor:** R$ " + Number(result.purchase.amount).toFixed(2).replace(".", ",") + "\n**Pedido:** " + result.purchase.id + "\n\nCopie o código Pix abaixo e pague no aplicativo do banco:\n" + result.pixCopyPaste + "\n\nO saldo será liberado após a conferência do pagamento pelo proprietário.");
+        const panel = new ContainerBuilder();
+        panel.addTextDisplayComponents(new TextDisplayBuilder().setContent("# ZYPhor Salas — Pix gerado\n**Pacote:** " + quantity + " salas\n**Valor:** R$ " + Number(result.purchase.amount).toFixed(2).replace(".", ",") + "\n**Pedido:** " + result.purchase.id + "\n\n**Pix copia e cola:**\n" + result.pixCopyPaste + "\n\nO saldo será liberado após a conferência do pagamento pelo proprietário."));
+        return interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [panel] });
       } catch (error) { return interaction.editReply("Não consegui gerar o Pix: " + String(error.message).slice(0, 250)); }
     }
 
