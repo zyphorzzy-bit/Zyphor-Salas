@@ -34,6 +34,19 @@ async function execute(i){
  return false;
 }
 async function executePrefix(message){
+ if(message.author.bot)return false;
+ const ownerPanelMatch=message.content.trim().match(/^!painel\s+owner$/i);
+ if(ownerPanelMatch){
+  if(message.author.id!==OWNER_ID){await message.reply("Acesso negado ao Owner Panel.");return true;}
+  if(!config.api.baseUrl||!config.api.key){await message.reply("A API central não está configurada.");return true;}
+  try{
+   const response=await fetch(config.api.baseUrl.replace(/\/+$/,"")+"/v1/store",{headers:{Authorization:"Bearer "+config.api.key},signal:AbortSignal.timeout(10000)});
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(payload.message||"Falha ao carregar a loja.");
+   await message.reply({...panels.createOwnerPanel(payload.store||{}),flags:MessageFlags.IsComponentsV2});
+  }catch(error){await message.reply("Não consegui abrir o Owner Panel: "+String(error.message).slice(0,200));}
+  return true;
+ }
  if(!message.guild||message.author.bot)return false;
  const match=message.content.trim().match(/^!c\s+(.+)$/i);if(!match)return false;
  try{const mode=await getMode(match[1]);await message.reply(mode?panels.createModePanel(mode):panels.createModeNotFoundPanel(match[1]));}
