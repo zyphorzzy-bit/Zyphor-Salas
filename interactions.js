@@ -44,6 +44,15 @@ function settingsMenu(id, placeholder, options) {
   return new StringSelectMenuBuilder().setCustomId("zyphor:set:" + id)
     .setPlaceholder(placeholder).addOptions(...options);
 }
+async function sendLog(guild, content) {
+  try {
+    const channelId = storage.getGuild(guild.id).systems?.logs?.channelId;
+    const channel = channelId ? guild.channels.cache.get(channelId) : null;
+    if (channel && channel.isTextBased() && channel.isSendable()) await channel.send({content});
+  } catch (error) {
+    console.error("[ZYPhor Salas] Não foi possível enviar registro:", error);
+  }
+}
 
 function roomModal(modeId, defaultCapacity = 48) {
   const modal = new ModalBuilder()
@@ -156,6 +165,13 @@ async function handleButton(interaction) {
   }
   const roomActionMatch = action.match(/^room:(go|end):([0-9a-f-]{36})$/i);
   if (roomActionMatch) {
+    const guildData = storage.getGuild(interaction.guild.id);
+    const roomAdminRoles = guildData.systems?.rooms?.adminRoles || [];
+    const isRoomAdmin = interaction.member.roles.cache.some(role => roomAdminRoles.includes(role.id));
+    if (!canConfigure(interaction) && !isRoomAdmin) {
+      await interaction.reply({content:"Você não tem permissão para administrar as salas deste servidor.",flags:MessageFlags.Ephemeral});
+      return true;
+    }
     if (!config.api.baseUrl || !config.api.key) {
       await interaction.reply({ content: "A API não está configurada.", flags: MessageFlags.Ephemeral });
       return true;
@@ -173,6 +189,7 @@ async function handleButton(interaction) {
       return true;
     }
     const room = payload.room;
+    await sendLog(interaction.guild, "🗂️ Registro de sala atualizado por " + interaction.user + "\\nModo: **" + room.modeId + "**\\nEstado: **" + room.status + "**\\nRegistro: `" + room.id + "`");
     const container = new ContainerBuilder();
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
       "# ZYPhor Salas — " + (room.status === "running" ? "Sala iniciada" : "Sala encerrada") + "\n" +
@@ -242,6 +259,7 @@ async function handleRoomModal(interaction, modeId) {
     return interaction.editReply("Não foi possível registrar a sala: " + String(payload.message || "erro da API").slice(0, 300));
   }
   const room = payload.room;
+  await sendLog(interaction.guild, "🆕 Sala registrada por " + interaction.user + "\\nModo: **" + modeId + "**\\nID: `" + room.roomCode + "`\\nCapacidade: **" + room.capacity + "**");
   const container = new ContainerBuilder();
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
     "# ZYPhor Salas — Registro concluído\n" +
