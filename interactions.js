@@ -1,6 +1,15 @@
 "use strict";
 
-const { MessageFlags } = require("discord.js");
+const {
+  MessageFlags,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  ActionRowBuilder,
+  ContainerBuilder,
+  TextDisplayBuilder
+} = require("discord.js");
+const config = require("./config");
 const storage = require("./storage");
 const utils = require("./utils");
 const panels = require("./panels");
@@ -11,18 +20,40 @@ const SYSTEMS = {
   logs: { title: "Registros", description: "Os canais de registros serão configurados nesta área." }
 };
 
+function roomModal(modeId) {
+  const modal = new ModalBuilder()
+    .setCustomId("zyphor:room:submit:" + modeId)
+    .setTitle("Registrar dados da sala");
+  const roomCode = new TextInputBuilder().setCustomId("roomCode").setLabel("ID/código da sala").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(40);
+  const password = new TextInputBuilder().setCustomId("password").setLabel("Senha da sala").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(40);
+  const capacity = new TextInputBuilder().setCustomId("capacity").setLabel("Capacidade (2 a 100)").setStyle(TextInputStyle.Short).setRequired(true).setValue("48").setMaxLength(3);
+  modal.addComponents(
+    new ActionRowBuilder().addComponents(roomCode),
+    new ActionRowBuilder().addComponents(password),
+    new ActionRowBuilder().addComponents(capacity)
+  );
+  return modal;
+}
+
 async function handleButton(interaction) {
   if (!interaction.customId.startsWith("zyphor:")) return false;
   if (!interaction.guild) {
     await interaction.reply({ content: "Este painel só funciona dentro de um servidor.", flags: MessageFlags.Ephemeral });
     return true;
   }
+
+  const action = interaction.customId.slice("zyphor:".length);
+  const createMatch = action.match(/^room:create:([a-z0-9_-]{2,40})$/i);
+  if (createMatch) {
+    await interaction.showModal(roomModal(createMatch[1]));
+    return true;
+  }
+
   const data = storage.getGuild(interaction.guild.id);
   if (!utils.canManageConfig(interaction.guild, interaction.member, data)) {
     await interaction.reply({ content: "Você não tem permissão para usar este painel.", flags: MessageFlags.Ephemeral });
     return true;
   }
-  const action = interaction.customId.slice("zyphor:".length);
   if (action === "back") {
     await interaction.update(panels.createHomePanel());
     return true;
@@ -36,9 +67,63 @@ async function handleButton(interaction) {
   return true;
 }
 
+async function handleRoomModal(interaction, modeId) {
+  if (!interaction.guild || !config.api.baseUrl || !config.api.key) {
+    await interaction.reply({ content: "A API não está configurada ou o formulário foi usado fora de um servidor.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  const roomCode = interaction.fields.getTextInputValue("roomCode").trim();
+  const password = interaction.fields.getTextInputValue("password").trim();
+  const capacity = Number(interaction.fields.getTextInputValue("capacity").trim());
+  if (!Number.isInteger(capacity) || capacity < 2 || capacity > 100) {
+    await interaction.reply({ content: "A capacidade precisa ser um número inteiro entre 2 e 100.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const baseUrl = config.api.baseUrl.replace(/\/+$/, "");
+  const response = await fetch(baseUrl + "/v1/rooms", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + config.api.key, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      modeId,
+      serverName: interaction.guild.name,
+      creatorId: interaction.user.id,
+      roomCode,
+      password,
+      capacity
+    }),
+    signal: AbortSignal.timeout(12000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    return interaction.editReply("Não foi possível registrar a sala: " + String(payload.message || "erro da API").slice(0, 300));
+  }
+  const room = payload.room;
+  const container = new ContainerBuilder();
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    "# ZYPhor Salas — Registro concluído\n" +
+    "**Modo:** " + modeId + "\n" +
+    "**ID do registro:** " + room.id + "\n" +
+    "**ID da sala:** " + room.roomCode + "\n" +
+    "**Senha:** " + room.password + "\n" +
+    "**Capacidade:** " + room.capacity + "\n" +
+    "**Estado:** Aguardando\n\n" +
+    "Os dados foram salvos na API. Isso registra a sala informada; não cria uma sala automaticamente dentro do Free Fire."
+  ));
+  return interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [container] });
+}
+
 async function handleInteraction(interaction) {
   try {
     if (interaction.isButton()) return await handleButton(interaction);
+    if (interaction.isModalSubmit() && String(interaction.customId || "").startsWith("zyphor:room:submit:")) {
+      const modeId = interaction.customId.slice("zyphor:room:submit:".length);
+      if (!/^[a-z0-9_-]{2,40}$/i.test(modeId)) {
+        await interaction.reply({ content: "Identificador de modo inválido.", flags: MessageFlags.Ephemeral });
+        return true;
+      }
+      return await handleRoomModal(interaction, modeId);
+    }
     if (interaction.isStringSelectMenu() || interaction.isModalSubmit()) {
       if (String(interaction.customId || "").startsWith("zyphor:")) {
         await interaction.reply({ content: "Esta ação ainda não está disponível.", flags: MessageFlags.Ephemeral });
