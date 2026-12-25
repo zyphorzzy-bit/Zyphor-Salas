@@ -3,7 +3,9 @@
 const { SlashCommandBuilder, MessageFlags } = require("discord.js");
 const config = require("./config");
 const panels = require("./panels");
-const ticketSystem = require("./ticket-system");\nconst utils = require("./utils");\nconst storage = require("./storage");
+const ticketSystem = require("./ticket-system");
+const utils = require("./utils");
+const storage = require("./storage");
 
 const configCommand = new SlashCommandBuilder()
   .setName("config")
