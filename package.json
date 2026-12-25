@@ -1,8 +1,8 @@
-
 {
-  "name": "zayra",
+  "name": "zyphor-salas",
   "version": "1.0.0",
-  "description": "ZAYRA - Discord Bot",
+  "private": true,
+  "description": "ZYPhor Salas - gerenciamento de salas e modos no Discord",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
