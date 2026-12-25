@@ -51,7 +51,7 @@ async function handleButton(interaction) {
       await interaction.reply({ content: "A API não está configurada.", flags: MessageFlags.Ephemeral });
       return true;
     }
-    const baseUrl = config.api.baseUrl.replace(/\\/+$/, "");
+    const baseUrl = config.api.baseUrl.replace(/\/+$/, "");
     const response = await fetch(baseUrl + "/v1/modes/" + encodeURIComponent(createMatch[1]), {
       headers: { Authorization: "Bearer " + config.api.key },
       signal: AbortSignal.timeout(10000)
