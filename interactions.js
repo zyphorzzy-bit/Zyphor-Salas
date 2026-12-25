@@ -149,14 +149,14 @@ async function handleButton(interaction) {
   if (action === "tickets") {
     const menu = settingsMenu("tickets-choice", "O que deseja configurar?", [
       {label:"Ativar sistema",value:"enable"},{label:"Desativar sistema",value:"disable"},{label:"Categoria",value:"category"},{label:"Canal do painel",value:"panel"},
-      {label:"Equipe de atendimento",value:"staff"},{label:"Modo de abertura",value:"mode"},{label:"Aparência do painel",value:"appearance"},{label:"Adicionar assunto + emoji",value:"topic-add"},{label:"Editar emoji dos assuntos",value:"topic-emoji"},{label:"Remover assunto",value:"topic-remove"},{label:"Publicar painel de tickets",value:"publish"}
+      {label:"Equipe de atendimento",value:"staff"},{label:"Canal de logs dos tickets",value:"logs"},{label:"Modo de abertura",value:"mode"},{label:"Aparência do painel",value:"appearance"},{label:"Adicionar assunto + emoji",value:"topic-add"},{label:"Editar emoji dos assuntos",value:"topic-emoji"},{label:"Remover assunto",value:"topic-remove"},{label:"Publicar painel de tickets",value:"publish"}
     ]);
     await interaction.reply({content:"**Tickets** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
   }
   if (action === "verification") {
     const menu = settingsMenu("verification-choice", "O que deseja configurar?", [
-      {label:"Ativar sistema",value:"enable"},{label:"Desativar sistema",value:"disable"},{label:"Canal do painel",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Foto/banner do painel",value:"image"},{label:"Publicar painel",value:"publish"}
+      {label:"Ativar sistema",value:"enable"},{label:"Desativar sistema",value:"disable"},{label:"Canal do painel",value:"channel"},{label:"Canal de logs da verificação",value:"logs"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Foto/banner do painel",value:"image"},{label:"Publicar painel",value:"publish"}
     ]);
     await interaction.reply({content:"**Verificação** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
@@ -316,7 +316,7 @@ async function handleInteraction(interaction) {
       const key = interaction.customId.slice("zyphor:set:".length);
       const value = interaction.values?.[0];
       if (interaction.isStringSelectMenu()) {
-        if (key === "verification-channel" || key === "tickets-panel") {
+        if (["verification-channel","tickets-panel","verification-log","tickets-log"].includes(key)) {
           const selectedId = value;
           const selectedChannel = interaction.guild.channels.cache.get(selectedId);
           const validTypes = [ChannelType.GuildText, ChannelType.GuildAnnouncement];
@@ -326,22 +326,22 @@ async function handleInteraction(interaction) {
           }
           const savedData = await storage.updateGuild(interaction.guild.id, d => {
             d.systems ||= {};
-            if (key === "verification-channel") {
-              d.systems.verification = { ...(d.systems.verification || {}), channelId: selectedId };
-            } else {
-              d.systems.tickets = { ...(d.systems.tickets || {}), panelChannelId: selectedId };
-            }
+            if (key === "verification-channel") d.systems.verification = { ...(d.systems.verification || {}), channelId: selectedId };
+            else if (key === "tickets-panel") d.systems.tickets = { ...(d.systems.tickets || {}), panelChannelId: selectedId };
+            else if (key === "verification-log") d.systems.verification = { ...(d.systems.verification || {}), logChannelId: selectedId };
+            else d.systems.tickets = { ...(d.systems.tickets || {}), logChannelId: selectedId };
             return d;
           });
           const persistedData = storage.getGuild(interaction.guild.id);
-          const persistedId = key === "verification-channel"
-            ? persistedData.systems?.verification?.channelId
-            : persistedData.systems?.tickets?.panelChannelId;
+          const persistedId = key === "verification-channel" ? persistedData.systems?.verification?.channelId
+            : key === "tickets-panel" ? persistedData.systems?.tickets?.panelChannelId
+            : key === "verification-log" ? persistedData.systems?.verification?.logChannelId
+            : persistedData.systems?.tickets?.logChannelId;
           if (String(persistedId || "") !== selectedId) {
             throw new Error("O Discord recebeu sua seleção, mas não consegui confirmar que o canal foi gravado no arquivo de configuração. Tente novamente.");
           }
           await interaction.update({
-            content: (key === "verification-channel" ? "Canal de verificação salvo e confirmado: " : "Canal do painel de tickets salvo e confirmado: ") + selectedChannel.toString() + ".",
+            content: (key === "verification-channel" ? "Canal de verificação salvo e confirmado: " : key === "tickets-panel" ? "Canal do painel de tickets salvo e confirmado: " : key === "verification-log" ? "Canal de logs da verificação salvo: " : "Canal de logs dos tickets salvo: ") + selectedChannel.toString() + ".",
             components: []
           });
           return true;
@@ -410,6 +410,8 @@ async function handleInteraction(interaction) {
         if (key === "tickets-choice") {
           const menu = value === "category"
             ? channelMenu("tickets-category", "Selecione a categoria", [ChannelType.GuildCategory])
+            : value === "logs"
+              ? channelOptionsMenu(interaction.guild, "tickets-log", "Escolha o canal de logs dos tickets", [ChannelType.GuildText, ChannelType.GuildAnnouncement])
             : value === "panel"
               ? channelOptionsMenu(interaction.guild, "tickets-panel", "Escolha onde publicar os tickets", [ChannelType.GuildText, ChannelType.GuildAnnouncement])
               : value === "staff"
@@ -478,6 +480,12 @@ async function handleInteraction(interaction) {
           await interaction.showModal(modal); return true;
         }
         if (key === "verification-choice") {
+          if (value === "logs") {
+            const menu=channelOptionsMenu(interaction.guild,"verification-log","Escolha o canal de logs da verificação",[ChannelType.GuildText,ChannelType.GuildAnnouncement]);
+            if(!menu) return interaction.reply({content:"Não encontrei canais de texto disponíveis.",flags:MessageFlags.Ephemeral});
+            await interaction.reply({content:"Selecione o canal exclusivo para registros de verificação:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+            return true;
+          }
           if (value === "channel") {
             const currentId = storage.getGuild(interaction.guild.id).systems?.verification?.channelId;
             const currentChannel = currentId ? interaction.guild.channels.cache.get(currentId) : null;
