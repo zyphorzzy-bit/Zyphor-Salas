@@ -2,7 +2,7 @@
 
 const {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder,
-  ChannelType, MessageFlags, PermissionFlagsBits, ContainerBuilder, TextDisplayBuilder
+  ChannelType, MessageFlags, PermissionFlagsBits, ContainerBuilder, TextDisplayBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder
 } = require("discord.js");
 const storage = require("./storage");
 const OWNER_ID = "1533306874513068093";
@@ -55,14 +55,14 @@ function v2Message(title, description, image) {
 function verifyPanel(v) {
   const container=new ContainerBuilder();
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent("# "+(v.title||"Verificação do servidor")+"\n"+(v.description||"Clique no botão abaixo para receber seu código privado.")));
-  if(v.image) container.addTextDisplayComponents(new TextDisplayBuilder().setContent("[Imagem do painel]("+v.image+")"));
+  if(v.image) container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(v.image)));
   const btn=setEmoji(new ButtonBuilder().setCustomId("zs:verify").setLabel((v.buttonLabel||"Verificar conta").slice(0,80)).setStyle(buttonStyle(v.buttonStyle)),v.buttonEmoji);
   return {flags:MessageFlags.IsComponentsV2,components:[container,row(btn)]};
 }
 function ticketPanel(t) {
   const container=new ContainerBuilder();
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent("# "+(t.title||"Central de atendimento")+"\n"+(t.description||"Escolha um assunto para abrir seu ticket.")));
-  if(t.image) container.addTextDisplayComponents(new TextDisplayBuilder().setContent("[Imagem do painel]("+t.image+")"));
+  if(t.image) container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(t.image)));
   const components=[];
   const topics=(t.topics||[]).slice(0,25);
   if(t.mode==="select") {
