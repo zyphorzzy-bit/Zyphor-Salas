@@ -34,7 +34,7 @@ async function executePrefix(message) {
     return true;
   }
   if (!config.api.baseUrl || !config.api.key) {
-    await message.reply("A integração com a API ainda não está configurada. Defina ZYPHOR_API_URL e API_KEY nas variáveis do bot.");
+    await message.reply("A integração com a API ainda não está configurada. Defina ZYPHOR_API (endereço da API) e API_KEY (chave secreta) nas variáveis do bot.");
     return true;
   }
 
