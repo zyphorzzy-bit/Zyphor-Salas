@@ -130,7 +130,7 @@ async function handleButton(interaction) {
   if (action === "tickets") {
     const menu = settingsMenu("tickets-choice", "O que deseja configurar?", [
       {label:"Categoria",value:"category"},{label:"Canal do painel",value:"panel"},
-      {label:"Equipe de atendimento",value:"staff"},{label:"Modo de abertura",value:"mode"},{label:"Publicar painel de tickets",value:"publish"}
+      {label:"Equipe de atendimento",value:"staff"},{label:"Modo de abertura",value:"mode"},{label:"Aparência do painel",value:"appearance"},{label:"Adicionar assunto",value:"topic-add"},{label:"Remover assunto",value:"topic-remove"},{label:"Publicar painel de tickets",value:"publish"}
     ]);
     await interaction.reply({content:"**Tickets** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
@@ -304,6 +304,33 @@ async function handleInteraction(interaction) {
           }
           return true;
         }
+        if (key === "tickets-choice" && value === "appearance") {
+          const current = storage.getGuild(interaction.guild.id).systems.tickets;
+          const modal = new ModalBuilder().setCustomId("zyphor:set:tickets-appearance").setTitle("Aparência dos tickets");
+          modal.addComponents(
+            new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("title").setLabel("Título do painel").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100).setValue(current.title || "Central de atendimento")),
+            new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("description").setLabel("Descrição").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1000).setValue(current.description || "Escolha um assunto para abrir seu ticket.")),
+            new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("image").setLabel("URL HTTPS de imagem/GIF (opcional)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500).setValue(current.image || ""))
+          );
+          await interaction.showModal(modal);
+          return true;
+        }
+        if (key === "tickets-choice" && value === "topic-add") {
+          const modal = new ModalBuilder().setCustomId("zyphor:set:tickets-topic-add").setTitle("Adicionar assunto");
+          modal.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("topic").setLabel("Nome do assunto").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80)));
+          await interaction.showModal(modal);
+          return true;
+        }
+        if (key === "tickets-choice" && value === "topic-remove") {
+          const topics = storage.getGuild(interaction.guild.id).systems.tickets.topics || [];
+          if (!topics.length) {
+            await interaction.reply({content:"Não há assuntos cadastrados para remover.",flags:MessageFlags.Ephemeral});
+            return true;
+          }
+          const menu = settingsMenu("tickets-topic-remove", "Selecione o assunto", topics.slice(0,25).map((topic,index)=>({label:String(topic).slice(0,100),value:String(index)})));
+          await interaction.reply({content:"Qual assunto deseja remover?",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+          return true;
+        }
         if (key === "tickets-choice") {
           const menu = value === "category"
             ? channelMenu("tickets-category", "Selecione a categoria", [ChannelType.GuildCategory])
@@ -337,7 +364,35 @@ async function handleInteraction(interaction) {
           return true;
         }
       }
-      if (interaction.isChannelSelectMenu() || interaction.isRoleSelectMenu()) {
+        if (interaction.isModalSubmit() && key === "tickets-appearance") {
+        const title = interaction.fields.getTextInputValue("title").trim();
+        const description = interaction.fields.getTextInputValue("description").trim();
+        const image = interaction.fields.getTextInputValue("image").trim();
+        if (image && !/^https:\/\//i.test(image)) {
+          await interaction.reply({content:"A imagem/GIF precisa usar uma URL HTTPS.",flags:MessageFlags.Ephemeral});
+          return true;
+        }
+        await storage.updateGuild(interaction.guild.id,d=>{d.systems.tickets.title=title;d.systems.tickets.description=description;d.systems.tickets.image=image;return d;});
+        await interaction.reply({content:"Aparência do painel de tickets salva.",flags:MessageFlags.Ephemeral});
+        return true;
+      }
+      if (interaction.isModalSubmit() && key === "tickets-topic-add") {
+        const topic=interaction.fields.getTextInputValue("topic").trim();
+        await storage.updateGuild(interaction.guild.id,d=>{
+          d.systems.tickets.topics ||= [];
+          if(d.systems.tickets.topics.length<25 && !d.systems.tickets.topics.some(x=>x.toLowerCase()===topic.toLowerCase())) d.systems.tickets.topics.push(topic);
+          return d;
+        });
+        await interaction.reply({content:"Assunto adicionado (limite de 25 opções).",flags:MessageFlags.Ephemeral});
+        return true;
+      }
+      if (interaction.isStringSelectMenu() && key === "tickets-topic-remove") {
+        const index=Number(value);
+        await storage.updateGuild(interaction.guild.id,d=>{if(Number.isInteger(index)&&index>=0&&index<d.systems.tickets.topics.length)d.systems.tickets.topics.splice(index,1);return d;});
+        await interaction.update({content:"Assunto removido.",components:[]});
+        return true;
+      }
+    if (interaction.isChannelSelectMenu() || interaction.isRoleSelectMenu()) {
         const selected = interaction.values;
         await storage.updateGuild(interaction.guild.id, d => {
           d.systems ||= {};
