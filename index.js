@@ -12,7 +12,8 @@ const {
 const commands = require("./commands");
 const interactions = require("./interactions");
 const systems = require("./systems");
-const storage = require("./storage");\nconst ticketSystem = require("./ticket-system");
+const storage = require("./storage");
+const ticketSystem = require("./ticket-system");
 
 const TOKEN = process.env.DISCORD_TOKEN;
 const CLIENT_ID = process.env.DISCORD_CLIENT_ID;
@@ -46,7 +47,8 @@ client.once("ready", async () => {
 
 client.on("messageCreate", async message => {
   try {
-    if (await ticketSystem.handlePrefix(message)) return;\n    await commands.executePrefix(message);
+    if (await ticketSystem.handlePrefix(message)) return;
+    await commands.executePrefix(message);
   } catch (error) {
     console.error("[ZYPhor Salas] Erro no comando de mensagem:", error);
     if (message.channel?.isSendable()) {
@@ -61,7 +63,8 @@ client.on("interactionCreate", async interaction => {
       if (interaction.commandName === "config") await commands.execute(interaction);
       return;
     }
-    if (await ticketSystem.handle(interaction)) return;\n    await interactions.handleInteraction(interaction);
+    if (await ticketSystem.handle(interaction)) return;
+    await interactions.handleInteraction(interaction);
   } catch (error) {
     console.error("[ZYPhor Salas] Erro na interação:", error);
     const response = { content: "Ocorreu um erro ao executar essa interação.", flags: MessageFlags.Ephemeral };
