@@ -35,3 +35,15 @@ npm start
 ```
 
 A hospedagem precisa manter o processo ativo. A API deve usar armazenamento persistente para preservar os registros.
+
+
+## Loja, saldo e Pix
+
+- `!saldo` consulta o saldo de salas do usuário por mensagem privada.
+- Cada usuário recebe 10 salas gratuitas na primeira utilização, uma única vez.
+- Cada registro de sala consome uma unidade do saldo central da API.
+- Quando o saldo acaba, o envio do formulário de sala mostra um seletor de pacotes.
+- `!painel owner` abre o Owner Panel global (somente o proprietário configurado no código).
+- No Owner Panel, o proprietário configura preço por sala, chave Pix, nome do recebedor e cidade, além de consultar e aprovar/recusar pedidos.
+- O Pix copia e cola é gerado pela API com o valor calculado. O saldo só é creditado após o proprietário conferir o recebimento e aprovar o pedido.
+- A chave Pix fica no armazenamento privado da API; nunca configure credenciais privadas no Dashboard público ou no repositório.
