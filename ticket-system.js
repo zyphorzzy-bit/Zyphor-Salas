@@ -25,7 +25,8 @@ function adminPanel() {
     {label:"Equipe de atendimento",value:"staff",description:"Escolha até dois cargos"},
     {label:"Modo de abertura",value:"mode",description:"Botões ou menu de seleção"},
     {label:"Aparência do painel",value:"appearance",description:"Título, descrição e imagem/GIF"},
-    {label:"Adicionar assunto",value:"topics",description:"Criar uma nova opção"},\n    {label:"Remover assunto",value:"topics-remove",description:"Excluir uma opção existente"},
+    {label:"Adicionar assunto",value:"topics",description:"Criar uma nova opção"},
+    {label:"Remover assunto",value:"topics-remove",description:"Excluir uma opção existente"},
     {label:"Publicar painel de tickets",value:"publish",description:"Enviar o painel no canal escolhido"},
     {label:"Canal de verificação",value:"verifychannel",description:"Onde ficará o painel de verificação"},
     {label:"Cargo de verificado",value:"verifyrole",description:"Cargo entregue após validar o código"},
@@ -87,6 +88,19 @@ async function handle(i) {
     catch { pendingCodes.delete(key); return i.reply({content:"Não consegui enviar DM. Ative mensagens diretas deste servidor e tente novamente.",flags:MessageFlags.Ephemeral}); }
     return i.reply({content:"Enviei um código por DM. Clique novamente em **Verificar conta** para informá-lo.",flags:MessageFlags.Ephemeral});
   }
+  if(i.isButton() && i.customId.startsWith("zs:open:")) return openTicket(i,Number(i.customId.split(":")[2]));
+  if(i.isStringSelectMenu() && i.customId==="zs:open-select") return openTicket(i,Number(i.values[0]));
+  if(i.isModalSubmit() && i.customId==="zs:verify-submit") {
+    const key=i.guildId+":"+i.user.id, entry=pendingCodes.get(key), typed=i.fields.getTextInputValue("code").trim();
+    if(!entry||entry.expires<Date.now()||entry.code!==typed) return i.reply({content:"Código inválido ou expirado. Clique no botão para gerar outro.",flags:MessageFlags.Ephemeral});
+    const v=getConfig(i.guildId).systems.verification, role=i.guild.roles.cache.get(v.roleId);
+    if(!role) return i.reply({content:"O cargo de verificado ainda não foi configurado.",flags:MessageFlags.Ephemeral});
+    const member=await i.guild.members.fetch(i.user.id);
+    await member.roles.add(role,"Verificação concluída");
+    pendingCodes.delete(key);
+    return i.reply({content:"Verificação concluída! Cargo "+role+" concedido.",flags:MessageFlags.Ephemeral});
+  }
+  if(!isOwner(i)) return i.reply({content:"Somente o proprietário autorizado pode configurar o bot.",flags:MessageFlags.Ephemeral});
   if(i.isStringSelectMenu() && i.customId==="zs:setup") {
     const choice=i.values[0];
     if(choice==="category"||choice==="panel"||choice==="verifychannel") {
@@ -102,7 +116,8 @@ async function handle(i) {
       const sel=new StringSelectMenuBuilder().setCustomId("zs:set:mode").setPlaceholder("Modo de abertura").addOptions({label:"Botões",value:"button"},{label:"Menu de seleção",value:"select"});
       return i.reply({content:"Como os usuários abrirão tickets?",components:[row(sel)],flags:MessageFlags.Ephemeral});
     }
-    if(choice==="topics-remove") {\n      const t=getConfig(i.guildId).systems.tickets;\n      if(!t.topics.length) return i.reply({content:"Não há assuntos cadastrados.",flags:MessageFlags.Ephemeral});\n      const sel=new StringSelectMenuBuilder().setCustomId("zs:remove-topic").setPlaceholder("Selecione o assunto para remover").addOptions(t.topics.slice(0,25).map((topic,n)=>({label:topic.slice(0,100),value:String(n)})));\n      return i.reply({content:"Qual assunto deseja remover?",components:[row(sel)],flags:MessageFlags.Ephemeral});\n    }\n    if(choice==="appearance"||choice==="topics") {
+    if(choice==="topics-remove") {
+      const t=getConfig(i.guildId).systems.tickets;\n      if(!t.topics.length) return i.reply({content:"Não há assuntos cadastrados.",flags:MessageFlags.Ephemeral});\n      const sel=new StringSelectMenuBuilder().setCustomId("zs:remove-topic").setPlaceholder("Selecione o assunto para remover").addOptions(t.topics.slice(0,25).map((topic,n)=>({label:topic.slice(0,100),value:String(n)})));\n      return i.reply({content:"Qual assunto deseja remover?",components:[row(sel)],flags:MessageFlags.Ephemeral});\n    }\n    if(choice==="appearance"||choice==="topics") {
       const modal=new ModalBuilder().setCustomId("zs:modal:"+choice).setTitle(choice==="topics"?"Adicionar assunto":"Aparência do painel");
       if(choice==="topics") modal.addComponents(row(new TextInputBuilder().setCustomId("topic").setLabel("Nome do novo assunto").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80)));
       else modal.addComponents(row(new TextInputBuilder().setCustomId("title").setLabel("Título").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100)),row(new TextInputBuilder().setCustomId("description").setLabel("Descrição").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1000)),row(new TextInputBuilder().setCustomId("image").setLabel("URL de imagem/GIF (opcional)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500)));
@@ -126,23 +141,12 @@ async function handle(i) {
     await save(i.guildId,d=>{if(field==="staff")d.systems.tickets.staffRoles=i.values;else d.systems.verification.roleId=i.values[0];});
     return i.reply({content:"Cargos salvos.",flags:MessageFlags.Ephemeral});
   }
-  if(i.isStringSelectMenu() && i.customId==="zs:remove-topic") {\n    const index=Number(i.values[0]);\n    await save(i.guildId,d=>{if(index>=0&&index<d.systems.tickets.topics.length)d.systems.tickets.topics.splice(index,1);});\n    return i.reply({content:"Assunto removido.",flags:MessageFlags.Ephemeral});\n  }\n  if(i.isStringSelectMenu() && i.customId==="zs:set:mode") {
+  if(i.isStringSelectMenu() && i.customId==="zs:remove-topic") {
+    const index=Number(i.values[0]);\n    await save(i.guildId,d=>{if(index>=0&&index<d.systems.tickets.topics.length)d.systems.tickets.topics.splice(index,1);});
+    return i.reply({content:"Assunto removido.",flags:MessageFlags.Ephemeral});\n  }\n  if(i.isStringSelectMenu() && i.customId==="zs:set:mode") {
     await save(i.guildId,d=>{d.systems.tickets.mode=i.values[0];});
     return i.reply({content:"Modo de abertura atualizado.",flags:MessageFlags.Ephemeral});
   }
-  if(i.isModalSubmit() && i.customId==="zs:verify-submit") {
-    const key=i.guildId+":"+i.user.id, entry=pendingCodes.get(key), typed=i.fields.getTextInputValue("code").trim();
-    if(!entry||entry.expires<Date.now()||entry.code!==typed) return i.reply({content:"Código inválido ou expirado. Clique no botão para gerar outro.",flags:MessageFlags.Ephemeral});
-    const v=getConfig(i.guildId).systems.verification, role=i.guild.roles.cache.get(v.roleId);
-    if(!role) return i.reply({content:"O cargo de verificado ainda não foi configurado.",flags:MessageFlags.Ephemeral});
-    const member=await i.guild.members.fetch(i.user.id);
-    await member.roles.add(role,"Verificação concluída");
-    pendingCodes.delete(key);
-    return i.reply({content:"Verificação concluída! Cargo "+role+" concedido.",flags:MessageFlags.Ephemeral});
-  }
-  if(i.isButton() && i.customId.startsWith("zs:open:")) return openTicket(i,Number(i.customId.split(":")[2]));
-  if(i.isStringSelectMenu() && i.customId==="zs:open-select") return openTicket(i,Number(i.values[0]));
-  if(!isOwner(i)) return i.reply({content:"Somente o proprietário autorizado pode configurar o bot.",flags:MessageFlags.Ephemeral});
   if(i.isModalSubmit() && i.customId==="zs:modal:topics") {
     const topic=i.fields.getTextInputValue("topic").trim();
     await save(i.guildId,d=>{if(d.systems.tickets.topics.length<25&&!d.systems.tickets.topics.includes(topic))d.systems.tickets.topics.push(topic);});
