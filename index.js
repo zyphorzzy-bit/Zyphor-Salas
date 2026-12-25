@@ -34,8 +34,17 @@ const client = new Client({
 
 async function registerCommands() {
   const rest = new REST({ version: "10" }).setToken(TOKEN);
-  await rest.put(Routes.applicationCommands(CLIENT_ID), { body: [commands.data.toJSON()] });
-  console.log("[ZYPhor Salas] Comandos registrados.");
+  const body = commands.allData.map(command => command.toJSON());
+
+  const registered = await rest.put(
+    Routes.applicationCommands(CLIENT_ID),
+    { body }
+  );
+
+  console.log(
+    "[ZYPhor Salas] " + registered.length + " comando(s) slash registrado(s): " +
+    registered.map(command => "/" + command.name).join(", ")
+  );
 }
 
 client.once("ready", async () => {
@@ -60,16 +69,23 @@ client.on("messageCreate", async message => {
 client.on("interactionCreate", async interaction => {
   try {
     if (interaction.isChatInputCommand()) {
-      if (interaction.commandName === "config") await commands.execute(interaction);
+      await commands.execute(interaction);
       return;
     }
+
     if (await ticketSystem.handle(interaction)) return;
     await interactions.handleInteraction(interaction);
   } catch (error) {
     console.error("[ZYPhor Salas] Erro na interação:", error);
-    const response = { content: "Ocorreu um erro ao executar essa interação.", flags: MessageFlags.Ephemeral };
-    if (interaction.replied || interaction.deferred) await interaction.followUp(response).catch(() => {});
-    else await interaction.reply(response).catch(() => {});
+    const response = {
+      content: "Ocorreu um erro ao executar essa interação.",
+      flags: MessageFlags.Ephemeral
+    };
+    if (interaction.replied || interaction.deferred) {
+      await interaction.followUp(response).catch(() => {});
+    } else if (interaction.isRepliable()) {
+      await interaction.reply(response).catch(() => {});
+    }
   }
 });
 
