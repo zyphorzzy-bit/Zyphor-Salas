@@ -31,7 +31,8 @@ function createHomePanel(guildName = "servidor") {
     emoji("config") + " ZYPhor Salas  |  Central de configuração",
     emoji("users") + " **Servidor:** " + String(guildName).slice(0, 90) + "\n\n" +
     "Configure os recursos do servidor pelos menus. Cada alteração é salva separadamente.\n" +
-    "・Verificação por ticket: solicitações privadas analisadas pela equipe.\n" +
+    "・Verificação: código privado enviado por DM.\n" +
+    "・Tickets: atendimento privado com assuntos configuráveis.\n" +
     "・Registros: acompanhe verificações, salas e ações administrativas.\n" +
     "・Salas e modos: gerencie os modos cadastrados.",
     [
@@ -40,9 +41,10 @@ function createHomePanel(guildName = "servidor") {
         createButton("zyphor:logs", "Registros e logs", ButtonStyle.Secondary, "logs")
       ),
       createButtonRow(
-        createButton("zyphor:rooms", "Salas e modos", ButtonStyle.Secondary, "modos"),
-        createButton("zyphor:permissions", "Gestores", ButtonStyle.Secondary, "users")
+        createButton("zyphor:tickets", "Tickets", ButtonStyle.Secondary, "ticket"),
+        createButton("zyphor:rooms", "Salas e modos", ButtonStyle.Secondary, "modos")
       ),
+      createButtonRow(createButton("zyphor:permissions", "Gestores", ButtonStyle.Secondary, "users")),
       createButtonRow(createButton("zyphor:back", "Atualizar painel", ButtonStyle.Secondary, "atualizar"))
     ]
   );
