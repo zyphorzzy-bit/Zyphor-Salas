@@ -50,6 +50,8 @@ function createHomePanel(guildName = "servidor") {
 }
 function createOwnerPanel(settings = {}) {
   const price = Number(settings.roomPrice || 0);
+  const pixConfigured = settings.pixEnabled === true || Boolean(settings.pixKeyConfigured) || Boolean(settings.pixKey && !String(settings.pixKey).startsWith("••"));
+  const receiver = settings.pixReceiver || "Não definido";
   const guildId = settings.rewardGuildId || "Não definido";
   const roleId = settings.rewardRoleId || "Não definido";
   return createTextPanel(
@@ -58,14 +60,14 @@ function createOwnerPanel(settings = {}) {
     emoji("valor") + " **Preço por sala:** R$ " + price.toFixed(2).replace(".", ",") + "\n" +
     emoji("users") + " **Servidor de recompensa:** " + guildId + "\n" +
     emoji("reward") + " **Cargo de recompensa:** " + roleId + "\n\n" +
-    emoji("aviso") + " A confirmação e a entrega automáticas dependem de uma integração de pagamento ativa.",
+    emoji("pix") + " **Pix:** " + (pixConfigured ? "Configurado" : "Não configurado") + "\\n" + emoji("users") + " **Recebedor:** " + String(receiver).slice(0, 80) + "\\n\\n" + emoji("aviso") + " As compras ficam pendentes até a conferência do pagamento pelo proprietário.",
     [
       createButtonRow(
         createButton("zsowner:price", "Definir preço", ButtonStyle.Primary, "valor"),
-        createButton("zsowner:guild", "Servidor de recompensa", ButtonStyle.Secondary, "users")
+        createButton("zsowner:pix", "Configurar Pix", ButtonStyle.Secondary, "pix")
       ),
       createButtonRow(
-        createButton("zsowner:role", "Cargo de recompensa", ButtonStyle.Secondary, "reward"),
+        createButton("zsowner:purchases", "Compras pendentes", ButtonStyle.Secondary, "users"),
         createButton("zsowner:refresh", "Atualizar painel", ButtonStyle.Secondary, "atualizar")
       )
     ]
