@@ -156,7 +156,7 @@ async function handleButton(interaction) {
   }
   if (action === "verification") {
     const menu = settingsMenu("verification-choice", "O que deseja configurar?", [
-      {label:"Ativar sistema",value:"enable"},{label:"Desativar sistema",value:"disable"},{label:"Ativar sistema",value:"enable"},{label:"Desativar sistema",value:"disable"},{label:"Canal do painel",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Foto/banner do painel",value:"image"},{label:"Publicar painel",value:"publish"}
+      {label:"Ativar sistema",value:"enable"},{label:"Desativar sistema",value:"disable"},{label:"Canal do painel",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Foto/banner do painel",value:"image"},{label:"Publicar painel",value:"publish"}
     ]);
     await interaction.reply({content:"**Verificação** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
@@ -353,7 +353,7 @@ async function handleInteraction(interaction) {
           await interaction.reply({content:"Selecione a configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
           return true;
         }
-        if (key === "tickets-choice" && (value === "enable" || value === "disable")) {\n          await storage.updateGuild(interaction.guild.id,d=>{d.systems.tickets.enabled=value==="enable";return d;});\n          await interaction.reply({content:"Sistema de tickets "+(value==="enable"?"ativado":"desativado")+".",flags:MessageFlags.Ephemeral}); return true;\n        }\n        if (key === "tickets-choice" && (value === "enable" || value === "disable")) { await storage.updateGuild(interaction.guild.id,d=>{d.systems.tickets.enabled=value==="enable";return d;}); await interaction.reply({content:"Sistema de tickets "+(value==="enable"?"ativado":"desativado")+".",flags:MessageFlags.Ephemeral}); return true; }
+        if (key === "tickets-choice" && (value === "enable" || value === "disable")) { await storage.updateGuild(interaction.guild.id,d=>{d.systems.tickets.enabled=value==="enable";return d;}); await interaction.reply({content:"Sistema de tickets "+(value==="enable"?"ativado":"desativado")+".",flags:MessageFlags.Ephemeral}); return true; }
         if (key === "tickets-choice" && value === "publish") {
           try {
             const channel = await ticketSystem.publishConfiguredPanel(interaction.guild, "tickets");
@@ -446,7 +446,7 @@ async function handleInteraction(interaction) {
           await interaction.showModal(modal);
           return true;
         }
-        if (key === "verification-choice" && (value === "enable" || value === "disable")) {\n          await storage.updateGuild(interaction.guild.id,d=>{d.systems.verification.enabled=value==="enable";return d;});\n          await interaction.reply({content:"Sistema de verificação "+(value==="enable"?"ativado":"desativado")+".",flags:MessageFlags.Ephemeral}); return true;\n        }\n        if (key === "verification-choice" && (value === "enable" || value === "disable")) { await storage.updateGuild(interaction.guild.id,d=>{d.systems.verification.enabled=value==="enable";return d;}); await interaction.reply({content:"Sistema de verificação "+(value==="enable"?"ativado":"desativado")+".",flags:MessageFlags.Ephemeral}); return true; }
+        if (key === "verification-choice" && (value === "enable" || value === "disable")) { await storage.updateGuild(interaction.guild.id,d=>{d.systems.verification.enabled=value==="enable";return d;}); await interaction.reply({content:"Sistema de verificação "+(value==="enable"?"ativado":"desativado")+".",flags:MessageFlags.Ephemeral}); return true; }
         if (key === "verification-choice" && value === "publish") {
           try {
             const channel = await ticketSystem.publishConfiguredPanel(interaction.guild, "verification");
