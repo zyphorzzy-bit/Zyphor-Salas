@@ -9,7 +9,6 @@ const {
   MessageFlags
 } = require("discord.js");
 
-const commands = require("./commands");
 const interactions = require("./interactions");
 const systems = require("./systems");
 const storage = require("./storage");
@@ -32,20 +31,20 @@ const client = new Client({
   partials: [Partials.Channel, Partials.Message, Partials.GuildMember]
 });
 
-async function registerCommands() {
+async function clearRegisteredCommands() {
   const rest = new REST({ version: "10" }).setToken(TOKEN);
-  const body = commands.allData.map(command => command.toJSON());
 
-  console.log("[ZYPhor Salas] Registrando comandos slash na aplicação " + CLIENT_ID + "...");
-  const registered = await rest.put(
-    Routes.applicationCommands(CLIENT_ID),
-    { body }
-  );
+  console.log("[ZYPhor Salas] Removendo todos os comandos slash globais...");
+  await rest.put(Routes.applicationCommands(CLIENT_ID), { body: [] });
+  console.log("[ZYPhor Salas] Comandos slash globais removidos.");
 
-  const names = registered.map(command => "/" + command.name);
-  console.log("[ZYPhor Salas] Registro slash concluído (" + names.length + "): " + names.join(", "));
-  if (!names.includes("/config")) {
-    throw new Error("O Discord não confirmou o registro de /config. Confira DISCORD_CLIENT_ID.");
+  for (const guild of client.guilds.cache.values()) {
+    try {
+      await rest.put(Routes.applicationGuildCommands(CLIENT_ID, guild.id), { body: [] });
+      console.log("[ZYPhor Salas] Comandos slash removidos do servidor " + guild.id + ".");
+    } catch (error) {
+      console.error("[ZYPhor Salas] Não foi possível limpar os comandos do servidor " + guild.id + ":", error);
+    }
   }
 }
 
@@ -54,12 +53,10 @@ client.once("ready", async () => {
   console.log("[ZYPhor Salas] Conectado em " + client.guilds.cache.size + " servidor(es).");
   storage.ensureDirectories();
 
-  // Registra slash antes dos sistemas auxiliares para que uma falha neles
-  // não impeça /config, /criar e /painel-owner de serem publicados.
   try {
-    await registerCommands();
+    await clearRegisteredCommands();
   } catch (error) {
-    console.error("[ZYPhor Salas] FALHA AO REGISTRAR COMANDOS SLASH:", error);
+    console.error("[ZYPhor Salas] FALHA AO REMOVER COMANDOS SLASH:", error);
   }
 
   try {
@@ -69,25 +66,18 @@ client.once("ready", async () => {
     console.error("[ZYPhor Salas] Falha ao inicializar sistemas auxiliares:", error);
   }
 
-  console.log("[ZYPhor Salas] Inicialização concluída.");
-});
-
-client.on("messageCreate", async message => {
-  try {
-    if (await ticketSystem.handlePrefix(message)) return;
-    await commands.executePrefix(message);
-  } catch (error) {
-    console.error("[ZYPhor Salas] Erro no comando de mensagem:", error);
-    if (message.channel?.isSendable()) {
-      await message.reply("Ocorreu um erro ao processar o comando.").catch(() => {});
-    }
-  }
+  console.log("[ZYPhor Salas] Inicialização concluída sem comandos de texto ou slash.");
 });
 
 client.on("interactionCreate", async interaction => {
   try {
     if (interaction.isChatInputCommand()) {
-      await commands.execute(interaction);
+      if (interaction.isRepliable()) {
+        await interaction.reply({
+          content: "Os comandos antigos foram desativados. Aguarde a nova interface do ZYPhor Salas.",
+          flags: MessageFlags.Ephemeral
+        }).catch(() => {});
+      }
       return;
     }
 
