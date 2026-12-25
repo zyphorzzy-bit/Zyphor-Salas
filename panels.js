@@ -52,14 +52,10 @@ function createOwnerPanel(settings = {}) {
   const price = Number(settings.roomPrice || 0);
   const pixConfigured = settings.pixEnabled === true || Boolean(settings.pixKeyConfigured) || Boolean(settings.pixKey && !String(settings.pixKey).startsWith("••"));
   const receiver = settings.pixReceiver || "Não definido";
-  const guildId = settings.rewardGuildId || "Não definido";
-  const roleId = settings.rewardRoleId || "Não definido";
   return createTextPanel(
     emoji("rank") + " ZYPhor Salas  |  Owner Panel",
     emoji("info") + " **Painel global exclusivo do proprietário.**\n\n" +
     emoji("valor") + " **Preço por sala:** R$ " + price.toFixed(2).replace(".", ",") + "\n" +
-    emoji("users") + " **Servidor de recompensa:** " + guildId + "\n" +
-    emoji("reward") + " **Cargo de recompensa:** " + roleId + "\n\n" +
     emoji("pix") + " **Pix:** " + (pixConfigured ? "Configurado" : "Não configurado") + "\\n" + emoji("users") + " **Recebedor:** " + String(receiver).slice(0, 80) + "\\n\\n" + emoji("aviso") + " As compras ficam pendentes até a conferência do pagamento pelo proprietário.",
     [
       createButtonRow(
