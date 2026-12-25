@@ -46,7 +46,8 @@ function createHomePanel(guildName = "servidor") {
     [
       createButtonRow(createButton("zyphor:rooms", "Salas e modos", ButtonStyle.Secondary, "modos"), createButton("zyphor:permissions", "Gestores", ButtonStyle.Secondary, "users")),
       createButtonRow(createButton("zyphor:logs", "Registros", ButtonStyle.Secondary, "logs"), createButton("zyphor:tickets", "Tickets", ButtonStyle.Secondary, "ticket")),
-      createButtonRow(createButton("zyphor:verification", "Verificação", ButtonStyle.Secondary, "senha"), createButton("zyphor:back", "Atualizar", ButtonStyle.Secondary, "atualizar"))
+      createButtonRow(createButton("zyphor:verification", "Verificação", ButtonStyle.Secondary, "senha"), createButton("zyphor:profile", "Perfil do Gojo", ButtonStyle.Secondary, "info")),
+      createButtonRow(createButton("zyphor:back", "Atualizar", ButtonStyle.Secondary, "atualizar"))
     ]);
 }
 function createOwnerPanel(settings = {}) {
