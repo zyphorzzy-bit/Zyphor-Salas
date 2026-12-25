@@ -42,19 +42,24 @@ async function executeConfig(interaction) {
   return interaction.reply(ticketSystem.adminPanel());
 }
 
+function privatePanel(panel, ephemeral) {
+  if (ephemeral) delete panel.flags;
+  return panel;
+}
+
 async function showModePanel(target, identifier, ephemeral = false) {
   if (!identifier || identifier.length > 80) {
-    return target.reply({
-      content: "Informe o nome completo ou identificador de um modo cadastrado.",
-      
-    });
+    return target.reply(privatePanel(
+      panels.createSimplePanel("Identificador inválido", "Informe o nome completo ou identificador de um modo cadastrado."),
+      ephemeral
+    ));
   }
 
   if (!config.api.baseUrl || !config.api.key) {
-    return target.reply({
-      content: "A integração com a API ainda não está configurada. Defina ZYPHOR_API e ZYPHOR_API_KEY nas variáveis do bot.",
-      
-    });
+    return target.reply(privatePanel(
+      panels.createSimplePanel("API não configurada", "Defina ZYPHOR_API e ZYPHOR_API_KEY nas variáveis do bot para consultar os modos."),
+      ephemeral
+    ));
   }
 
   try {
@@ -77,16 +82,13 @@ async function showModePanel(target, identifier, ephemeral = false) {
       ? panels.createModePanel(mode)
       : panels.createModeNotFoundPanel(identifier);
 
-    // A resposta do /criar já foi adiada como privada e Components V2.
-    // Não tente alterar os flags ao editar a resposta original.
-    if (ephemeral) delete panel.flags;
-    return target.reply(panel);
+    return target.reply(privatePanel(panel, ephemeral));
   } catch (error) {
     console.error("[ZYPhor Salas] Falha ao consultar modo:", error);
-    return target.reply({
-      content: "Não consegui consultar os modos na API agora. Confira a conexão e tente novamente.",
-      
-    });
+    return target.reply(privatePanel(
+      panels.createSimplePanel("Falha ao consultar a API", "Não consegui consultar os modos agora. Confira a conexão da API e tente novamente."),
+      ephemeral
+    ));
   }
 }
 
