@@ -340,6 +340,11 @@ async function handleRoomModal(interaction, modeId) {
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (response.status === 402 && payload.error === "insufficient_balance") {
+      const menu = new StringSelectMenuBuilder().setCustomId("zsstore:buy-quantity").setPlaceholder("Escolha quantas salas deseja comprar").setMinValues(1).setMaxValues(1)
+        .addOptions([5, 10, 25, 50, 100].map(q => ({ label: q + " salas", value: String(q), description: "Total: R$ " + (Number(payload.roomPrice || 0) * q).toFixed(2).replace(".", ",") })));
+      return interaction.editReply({ content: "## ZYPhor Salas — Saldo insuficiente\nSeu saldo acabou. Escolha um pacote para comprar mais salas." + (payload.pixEnabled ? "" : "\nO Pix ainda não foi configurado pelo proprietário."), components: [new ActionRowBuilder().addComponents(menu)] });
+    }
     return interaction.editReply("Não foi possível registrar a sala: " + String(payload.message || "erro da API").slice(0, 300));
   }
   const room = payload.room;
@@ -756,6 +761,23 @@ async function handleInteraction(interaction) {
       await interaction.reply({ content: "Preço por sala salvo na API: R$ " + (Math.round(price * 100) / 100).toFixed(2).replace(".", ",") + ".", flags: MessageFlags.Ephemeral });
       return true;
     }
+
+    if (interaction.isStringSelectMenu() && interaction.customId === "zsstore:buy-quantity") {
+      const quantity = Number(interaction.values[0]);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 500) { await interaction.reply({ content: "Quantidade inválida.", flags: MessageFlags.Ephemeral }); return true; }
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      try {
+        const response = await fetch(config.api.baseUrl.replace(/\/+$/, "") + "/public/purchases", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId: interaction.user.id, platform: "discord", quantity }),
+          signal: AbortSignal.timeout(12000)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || "Não foi possível gerar a cobrança.");
+        return interaction.editReply("## ZYPhor Salas — Pix gerado\n**Pacote:** " + quantity + " salas\n**Valor:** R$ " + Number(result.purchase.amount).toFixed(2).replace(".", ",") + "\n**Pedido:** " + result.purchase.id + "\n\nCopie o código Pix abaixo e pague no aplicativo do banco:\n" + result.pixCopyPaste + "\n\nO saldo será liberado após a conferência do pagamento pelo proprietário.");
+      } catch (error) { return interaction.editReply("Não consegui gerar o Pix: " + String(error.message).slice(0, 250)); }
+    }
+
     if (interaction.isButton()) return await handleButton(interaction);
     if (interaction.isModalSubmit() && String(interaction.customId || "").startsWith("zyphor:room:submit:")) {
       const modeId = interaction.customId.slice("zyphor:room:submit:".length);
