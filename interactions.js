@@ -307,7 +307,7 @@ async function handleInteraction(interaction) {
         }
         if (key === "tickets-choice" && value === "publish") {
           try {
-            const channel = await ticketSystem.publishConfiguredPanel(interaction.guild, "tickets", interaction.channel);
+            const channel = await ticketSystem.publishConfiguredPanel(interaction.guild, "tickets");
             await interaction.reply({content:"Painel de tickets publicado em " + channel + ".",flags:MessageFlags.Ephemeral});
           } catch (error) {
             await interaction.reply({content:error.message,flags:MessageFlags.Ephemeral});
@@ -395,7 +395,7 @@ async function handleInteraction(interaction) {
         }
         if (key === "verification-choice" && value === "publish") {
           try {
-            const channel = await ticketSystem.publishConfiguredPanel(interaction.guild, "verification", interaction.channel);
+            const channel = await ticketSystem.publishConfiguredPanel(interaction.guild, "verification");
             await interaction.reply({content:"Painel de verificação publicado em " + channel + ".",flags:MessageFlags.Ephemeral});
           } catch (error) {
             await interaction.reply({content:error.message,flags:MessageFlags.Ephemeral});
