@@ -409,6 +409,10 @@ async function handleInteraction(interaction) {
               : value === "staff"
                 ? roleMenu("tickets-staff", "Selecione os cargos de atendimento", 2)
                 : settingsMenu("tickets-mode", "Escolha o modo de abertura", [{label:"Botões",value:"button"},{label:"Menu de seleção",value:"select"}]);
+          if (!menu) {
+            await interaction.reply({content:"Não encontrei canais de texto disponíveis neste servidor.",flags:MessageFlags.Ephemeral});
+            return true;
+          }
           await interaction.reply({content:"Selecione a opção:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
           return true;
         }
