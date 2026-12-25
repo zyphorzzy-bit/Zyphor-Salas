@@ -200,11 +200,25 @@ async function handlePrefix(message) {
   await message.delete().catch(()=>{});
   return true;
 }
-async function publishConfiguredPanel(guild,type) {
+async function publishConfiguredPanel(guild,type,fallbackChannel=null) {
   const d=getConfig(guild.id);
-  const channelId=type==="tickets"?d.systems.tickets.panelChannelId:d.systems.verification.channelId;
-  const channel=channelId?guild.channels.cache.get(channelId):null;
-  if(!channel||!channel.isTextBased()||!channel.isSendable()) throw new Error("Configure um canal válido antes de publicar o painel.");
+  const configuredId=type==="tickets"?d.systems.tickets.panelChannelId:d.systems.verification.channelId;
+  let channel=configuredId?guild.channels.cache.get(configuredId):null;
+  if(configuredId&&!channel) channel=await guild.channels.fetch(configuredId).catch(()=>null);
+  if(!channel&&fallbackChannel&&fallbackChannel.guildId===guild.id) {
+    channel=fallbackChannel;
+    await storage.updateGuild(guild.id,current=>{
+      current.systems ||= {};
+      current.systems.tickets ||= {};
+      current.systems.verification ||= {};
+      if(type==="tickets") current.systems.tickets.panelChannelId=channel.id;
+      else current.systems.verification.channelId=channel.id;
+      return current;
+    });
+  }
+  if(!channel||!channel.isTextBased()||!channel.isSendable()) {
+    throw new Error("Não encontrei um canal de texto acessível. Escolha um canal em /config e confira se o Gojo tem permissão para ver e enviar mensagens nele.");
+  }
   await channel.send(type==="tickets"?ticketPanel(d.systems.tickets):verifyPanel(d.systems.verification));
   return channel;
 }
