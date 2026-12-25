@@ -108,11 +108,11 @@ async function handleButton(interaction) {
       await interaction.reply({ content: "Acesso negado ao Owner Panel.", flags: MessageFlags.Ephemeral });
       return true;
     }
-    if (!interaction.guild) {
-      await interaction.reply({ content: "Use este painel dentro de um servidor.", flags: MessageFlags.Ephemeral });
+    const ownerAction = interaction.customId.slice("zsowner:".length);
+    if ((ownerAction === "guild" || ownerAction === "role") && !interaction.guild) {
+      await interaction.reply({ content: "Esta opção antiga precisa ser usada dentro de um servidor.", flags: MessageFlags.Ephemeral });
       return true;
     }
-    const ownerAction = interaction.customId.slice("zsowner:".length);
 
     const purchaseAction = ownerAction.match(/^(approve|reject):([0-9a-f-]{36})$/i);
     if (purchaseAction) {
