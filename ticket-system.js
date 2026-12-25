@@ -12,13 +12,13 @@ function getConfig(guildId) {
   const data = storage.getGuild(guildId);
   data.systems ||= {};
   data.systems.tickets ||= {};
-  Object.assign(data.systems.tickets, {
+  Object.assign(data.systems.tickets, { enabled: true,
     categoryId: null, panelChannelId: null, staffRoles: [], mode: "button",
     title: "Central de atendimento", description: "Escolha um assunto para abrir seu ticket.",
     image: "", topics: ["Suporte", "Dúvidas"], topicEmojis: []
   }, data.systems.tickets);
   data.systems.verification ||= {};
-  Object.assign(data.systems.verification, {
+  Object.assign(data.systems.verification, { enabled: true,
     channelId: null, roleId: null, title: "Verificação do servidor",
     description: "Clique no botão abaixo para receber seu código privado.",
     buttonLabel: "Verificar conta", buttonEmoji: "", buttonStyle: "Success", image: ""
@@ -89,7 +89,7 @@ function ticketPanel(t) {
 }
 async function startVerification(i) {
   if(!i.guild) return i.reply({content:"Solicite a verificação pelo painel publicado no servidor.",flags:MessageFlags.Ephemeral});
-  const v=getConfig(i.guildId).systems.verification;
+  const v=getConfig(i.guildId).systems.verification; if(v.enabled===false) return i.reply({content:"O sistema de verificação está desativado neste servidor.",flags:MessageFlags.Ephemeral});
   if(!v.roleId) return i.reply({content:"O cargo de verificado ainda não foi configurado.",flags:MessageFlags.Ephemeral});
   const member=await i.guild.members.fetch(i.user.id).catch(()=>null);
   if(!member) return i.reply({content:"Não consegui localizar sua conta no servidor.",flags:MessageFlags.Ephemeral});
@@ -203,7 +203,7 @@ async function handlePrefix(message) {
 async function publishConfiguredPanel(guild,type) {
   if(type!=="tickets"&&type!=="verification") throw new Error("Tipo de painel inválido.");
   const d=getConfig(guild.id);
-  const settings=type==="tickets"?d.systems.tickets:d.systems.verification;
+  const settings=type==="tickets"?d.systems.tickets:d.systems.verification;\n  if(settings.enabled===false) throw new Error("Este sistema está desativado. Ative-o em /config antes de publicar.");
   const idKey=type==="tickets"?"panelChannelId":"channelId";
   const configuredId=String(settings[idKey]||"").trim();
   if(!configuredId) {
