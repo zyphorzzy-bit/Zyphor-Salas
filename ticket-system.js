@@ -54,9 +54,13 @@ function v2Message(title, description, image) {
 }
 function verifyPanel(v) {
   const container=new ContainerBuilder();
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent("# "+(v.title||"Verificação do servidor")+"\n"+(v.description||"Clique no botão abaixo para receber seu código privado.")));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    "# "+(v.title||"Verificação do servidor")+"\n"+
+    (v.description||"Clique abaixo para abrir sua solicitação privada de verificação.")+
+    "\n\n**Etapas**\n・Abra seu ticket privado.\n・Responda às orientações da equipe.\n・Aguarde a análise para receber o cargo."
+  ));
   if(v.image) container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(v.image)));
-  const btn=setEmoji(new ButtonBuilder().setCustomId("zs:verify").setLabel((v.buttonLabel||"Verificar conta").slice(0,80)).setStyle(buttonStyle(v.buttonStyle)),v.buttonEmoji);
+  const btn=setEmoji(new ButtonBuilder().setCustomId("zs:verify").setLabel((v.buttonLabel||"Iniciar verificação").slice(0,80)).setStyle(buttonStyle(v.buttonStyle)),v.buttonEmoji);
   return {flags:MessageFlags.IsComponentsV2,components:[container,row(btn)]};
 }
 function ticketPanel(t) {
@@ -82,6 +86,52 @@ function ticketPanel(t) {
     }
   }
   return {flags:MessageFlags.IsComponentsV2,components:[container,...components]};
+}
+async function openVerificationTicket(i) {
+  const data=getConfig(i.guildId), v=data.systems.verification, t=data.systems.tickets;
+  if(!v.roleId) return i.reply({content:"O cargo de verificado ainda não foi configurado.",flags:MessageFlags.Ephemeral});
+  if(!t.categoryId) return i.reply({content:"A categoria dos tickets privados ainda não foi configurada em /config → Verificação por ticket.",flags:MessageFlags.Ephemeral});
+  if(!(t.staffRoles||[]).length) return i.reply({content:"A equipe responsável ainda não foi configurada em /config → Verificação por ticket.",flags:MessageFlags.Ephemeral});
+  const member=await i.guild.members.fetch(i.user.id).catch(()=>null);
+  if(!member) return i.reply({content:"Não consegui localizar sua conta neste servidor.",flags:MessageFlags.Ephemeral});
+  if(member.roles.cache.has(v.roleId)) return i.reply({content:"Você já está verificado neste servidor.",flags:MessageFlags.Ephemeral});
+  const existing=i.guild.channels.cache.find(c=>c.type===ChannelType.GuildText && String(c.topic||"").startsWith("zyphor-verification:"+i.user.id+":"));
+  if(existing) return i.reply({content:"Você já possui uma solicitação: "+existing,flags:MessageFlags.Ephemeral});
+  await i.deferReply({flags:MessageFlags.Ephemeral});
+  const overwrites=[
+    {id:i.guild.roles.everyone.id,deny:[PermissionFlagsBits.ViewChannel]},
+    {id:i.user.id,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]},
+    {id:i.client.user.id,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory,PermissionFlagsBits.ManageChannels]}
+  ];
+  for(const roleId of t.staffRoles) overwrites.push({id:roleId,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]});
+  try {
+    const channel=await i.guild.channels.create({
+      name:("verificacao-"+i.user.username).toLowerCase().replace(/[^a-z0-9-]/g,"-").slice(0,90),
+      type:ChannelType.GuildText,parent:t.categoryId,
+      topic:"zyphor-verification:"+i.user.id+":pending",
+      permissionOverwrites:overwrites,reason:"Solicitação de verificação ZYPhor Salas"
+    });
+    const panel=new ContainerBuilder();
+    const staffMentions=t.staffRoles.map(id=>"<@&"+id+">").join(" ");
+    panel.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      "# Solicitação de verificação\n"+
+      "**Membro:** "+i.user+" (ID "+i.user.id+")\n"+
+      "**Status:** Aguardando análise\n\n"+
+      "O membro pode responder às perguntas neste canal. A equipe pode aprovar ou recusar a solicitação.\n"+
+      (staffMentions ? "**Equipe:** "+staffMentions : "")
+    ));
+    const controls=row(
+      new ButtonBuilder().setCustomId("zs:verification:approve").setLabel("Aprovar").setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId("zs:verification:reject").setLabel("Recusar").setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId("zs:verification:close").setLabel("Fechar ticket").setStyle(ButtonStyle.Secondary)
+    );
+    await channel.send({flags:MessageFlags.IsComponentsV2,components:[panel,controls],allowedMentions:{roles:t.staffRoles,users:[i.user.id]}});
+    await sendLog(i.guild,"🟦 Solicitação de verificação aberta por "+i.user+" em "+channel+".");
+    return i.editReply("Sua solicitação foi criada: "+channel+". Responda às orientações da equipe por lá.");
+  } catch(error) {
+    console.error("[ZYPhor Salas] Falha ao abrir ticket de verificação:",error);
+    return i.editReply("Não consegui criar seu ticket. Confira se o bot pode gerenciar canais e acessar a categoria configurada.");
+  }
 }
 async function openTicket(i, topicIndex) {
   const t=getConfig(i.guildId).systems.tickets;
@@ -132,6 +182,38 @@ async function handleTicketControl(i) {
   setTimeout(()=>i.channel.delete("Ticket encerrado pela equipe").catch(()=>{}),5000);
   return true;
 }
+async function handleVerificationControl(i) {
+  const data=getConfig(i.guildId), roles=data.systems.tickets.staffRoles||[];
+  const topic=String(i.channel?.topic||"");
+  if(!topic.startsWith("zyphor-verification:")) return i.reply({content:"Este canal não é um ticket de verificação válido.",flags:MessageFlags.Ephemeral});
+  if(!isStaff(i.member,roles)) return i.reply({content:"Somente a equipe configurada pode analisar esta solicitação.",flags:MessageFlags.Ephemeral});
+  const parts=topic.split(":"), memberId=parts[1], status=parts[2];
+  if(i.customId==="zs:verification:close") {
+    await i.reply({content:"Ticket encerrado por "+i.user+". O canal será removido em 5 segundos."});
+    await sendLog(i.guild,"🔒 Ticket de verificação fechado por "+i.user+". Canal: "+i.channel+".");
+    setTimeout(()=>i.channel.delete("Ticket de verificação encerrado").catch(()=>{}),5000);
+    return true;
+  }
+  if(status!=="pending") return i.reply({content:"Esta solicitação já foi analisada.",flags:MessageFlags.Ephemeral});
+  if(i.customId==="zs:verification:approve") {
+    const role=i.guild.roles.cache.get(data.systems.verification.roleId);
+    if(!role) return i.reply({content:"O cargo de verificado não existe mais. Atualize a configuração.",flags:MessageFlags.Ephemeral});
+    const member=await i.guild.members.fetch(memberId).catch(()=>null);
+    if(!member) return i.reply({content:"O membro não está mais no servidor.",flags:MessageFlags.Ephemeral});
+    await member.roles.add(role,"Verificação aprovada por "+i.user.tag);
+    await i.channel.setTopic("zyphor-verification:"+memberId+":approved");
+    await i.reply({content:"Verificação aprovada por "+i.user+". Cargo "+role+" entregue."});
+    await sendLog(i.guild,"✅ Verificação aprovada. Membro: <@"+memberId+">. Responsável: "+i.user+". Ticket: "+i.channel+".");
+    return true;
+  }
+  if(i.customId==="zs:verification:reject") {
+    await i.channel.setTopic("zyphor-verification:"+memberId+":rejected");
+    await i.reply({content:"Solicitação recusada por "+i.user+". O membro permanece no servidor sem o cargo de verificado."});
+    await sendLog(i.guild,"❌ Verificação recusada. Membro: <@"+memberId+">. Responsável: "+i.user+". Ticket: "+i.channel+".");
+    return true;
+  }
+  return false;
+}
 async function handle(i) {
   const id=String(i.customId||"");
   if(!id.startsWith("zs:")) return false;
@@ -141,34 +223,8 @@ async function handle(i) {
     return i.reply({content:"Código de verificação: `"+entry.code+"`\nToque e segure o código para copiar.",flags:MessageFlags.Ephemeral});
   }
   if(!i.guild && id!=="zs:verify") return false;
-  if(id==="zs:verify") {
-    const guild=i.guild;
-    if(!guild) return i.reply({content:"Use o botão no servidor.",flags:MessageFlags.Ephemeral});
-    const key=guild.id+":"+i.user.id, old=pendingCodes.get(key);
-    if(old && old.expires>Date.now()) {
-      const {ModalBuilder,TextInputBuilder,TextInputStyle}=require("discord.js");
-      const modal=new ModalBuilder().setCustomId("zs:verify-submit").setTitle("Confirmar verificação");
-      modal.addComponents(row(new TextInputBuilder().setCustomId("code").setLabel("Código recebido na DM").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(6)));
-      return i.showModal(modal);
-    }
-    const code=String(Math.floor(100000+Math.random()*900000));
-    const entry={code,expires:Date.now()+5*60*1000,dmMessage:null};
-    pendingCodes.set(key,entry);
-    const dm=new ContainerBuilder();
-    dm.addTextDisplayComponents(new TextDisplayBuilder().setContent("# Código de verificação\nServidor: **"+guild.name+"**\n\n**Seu código:** `"+code+"`\nToque e segure o código para copiar.\nEle expira em 5 minutos; depois disso esta mensagem será apagada. Não compartilhe com ninguém."));
-    try {
-      entry.dmMessage=await i.user.send({flags:MessageFlags.IsComponentsV2,components:[dm,row(new ButtonBuilder().setCustomId("zs:copycode:"+guild.id).setLabel("Copiar código").setStyle(ButtonStyle.Primary))]});
-      setTimeout(async()=>{
-        if(pendingCodes.get(key)!==entry) return;
-        pendingCodes.delete(key);
-        if(entry.dmMessage) await entry.dmMessage.delete().catch(()=>{});
-      },5*60*1000);
-    } catch {
-      pendingCodes.delete(key);
-      return i.reply({content:"Não consegui enviar DM. Ative mensagens diretas deste servidor e tente novamente.",flags:MessageFlags.Ephemeral});
-    }
-    return i.reply({content:"Enviei seu código por DM. Use o botão **Copiar código** na mensagem privada e depois volte aqui para verificar.",flags:MessageFlags.Ephemeral});
-  }
+  if(id==="zs:verify") return openVerificationTicket(i);
+  if(id==="zs:verification:approve"||id==="zs:verification:reject"||id==="zs:verification:close") return handleVerificationControl(i);
   if(id==="zs:ticket:claim"||id==="zs:ticket:close") return handleTicketControl(i);
   if(i.isButton() && id.startsWith("zs:open:")) return openTicket(i,Number(id.split(":")[2]));
   if(i.isStringSelectMenu() && id==="zs:open-select") return openTicket(i,Number(i.values[0]));
