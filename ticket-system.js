@@ -221,11 +221,11 @@ async function publishConfiguredPanel(guild,type) {
       verificationKeys:Object.keys(d.systems?.verification||{}),
       ticketsKeys:Object.keys(d.systems?.tickets||{})
     }));
-    throw new Error(type==="verification" ? "O Gojo não encontrou o canal salvo no arquivo de configuração que está usando. O registro técnico foi enviado aos logs do bot; envie esses logs para identificar se seleção e publicação estão usando arquivos/instâncias diferentes." : "O Gojo não encontrou o canal do painel de tickets no arquivo de configuração que está usando. O registro técnico foi enviado aos logs do bot.");
+    throw new Error(type==="verification" ? "O ZYPhor Salas não encontrou o canal salvo no arquivo de configuração que está usando. O registro técnico foi enviado aos logs do bot; envie esses logs para identificar se seleção e publicação estão usando arquivos/instâncias diferentes." : "O ZYPhor Salas não encontrou o canal do painel de tickets no arquivo de configuração que está usando. O registro técnico foi enviado aos logs do bot.");
   }
   const channel=await guild.channels.fetch(configuredId).catch(()=>null);
   if(!channel||channel.guildId!==guild.id||!channel.isTextBased()||!channel.isSendable()) {
-    throw new Error("O canal salvo não existe mais ou o Gojo não pode enviar mensagens nele. Selecione novamente o canal em /config.");
+    throw new Error("O canal salvo não existe mais ou o ZYPhor Salas não pode enviar mensagens nele. Selecione novamente o canal em /config.");
   }
   await channel.send(type==="tickets"?ticketPanel(settings):verifyPanel(settings));
   return channel;
