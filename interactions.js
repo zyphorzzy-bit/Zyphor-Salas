@@ -56,7 +56,7 @@ async function handleButton(interaction) {
       await interaction.reply({ content: "A API não está configurada.", flags: MessageFlags.Ephemeral });
       return true;
     }
-    const baseUrl = config.api.baseUrl.replace(/\\/+$/, "");
+    const baseUrl = config.api.baseUrl.replace(/\/+$/, "");
     const response = await fetch(baseUrl + "/v1/rooms/" + roomActionMatch[2] + "/" + roomActionMatch[1], {
       method: "POST",
       headers: { Authorization: "Bearer " + config.api.key, "Content-Type": "application/json" },
@@ -71,9 +71,9 @@ async function handleButton(interaction) {
     const room = payload.room;
     const container = new ContainerBuilder();
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      "# ZYPhor Salas — " + (room.status === "running" ? "Sala iniciada" : "Sala encerrada") + "\\n" +
-      "**Registro:** " + room.id + "\\n" +
-      "**Modo:** " + room.modeId + "\\n" +
+      "# ZYPhor Salas — " + (room.status === "running" ? "Sala iniciada" : "Sala encerrada") + "\n" +
+      "**Registro:** " + room.id + "\n" +
+      "**Modo:** " + room.modeId + "\n" +
       "**Estado:** " + room.status
     ));
     await interaction.update({
