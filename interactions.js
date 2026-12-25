@@ -8,6 +8,7 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  RoleSelectMenuBuilder,
   ContainerBuilder,
   TextDisplayBuilder
 } = require("discord.js");
@@ -15,6 +16,7 @@ const config = require("./config");
 const storage = require("./storage");
 const utils = require("./utils");
 const panels = require("./panels");
+const ticketSystem = require("./ticket-system");
 
 const SYSTEMS = {
   rooms: { title: "Salas e modos", description: "Os modos são cadastrados no Dashboard. Use !c <identificador> para localizar um modo." },
@@ -38,6 +40,39 @@ function roomModal(modeId, defaultCapacity = 48) {
 }
 
 async function handleButton(interaction) {
+  if (interaction.customId.startsWith("zsowner:")) {
+    if (interaction.user.id !== ticketSystem.OWNER_ID) {
+      await interaction.reply({ content: "Acesso negado ao Owner Panel.", flags: MessageFlags.Ephemeral });
+      return true;
+    }
+    if (!interaction.guild) {
+      await interaction.reply({ content: "Use este painel dentro de um servidor.", flags: MessageFlags.Ephemeral });
+      return true;
+    }
+    const ownerAction = interaction.customId.slice("zsowner:".length);
+    if (ownerAction === "price") {
+      const modal = new ModalBuilder().setCustomId("zsowner:price-submit").setTitle("Preço por sala");
+      const price = new TextInputBuilder().setCustomId("price").setLabel("Preço em reais (ex.: 1.50)").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(12);
+      modal.addComponents(new ActionRowBuilder().addComponents(price));
+      await interaction.showModal(modal);
+      return true;
+    }
+    if (ownerAction === "guild") {
+      storage.updateGlobal(data => { data.rewardGuildId = interaction.guild.id; data.rewardRoleId = null; return data; });
+      await interaction.update({ ...panels.createOwnerPanel(storage.getGlobal()), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
+      return true;
+    }
+    if (ownerAction === "role") {
+      const select = new RoleSelectMenuBuilder().setCustomId("zsowner:role-submit").setPlaceholder("Selecione o cargo de recompensa").setMinValues(1).setMaxValues(1);
+      await interaction.reply({ content: "Selecione o cargo neste servidor. O servidor atual será usado como destino da recompensa.", components: [new ActionRowBuilder().addComponents(select)], flags: MessageFlags.Ephemeral });
+      return true;
+    }
+    if (ownerAction === "refresh") {
+      await interaction.update({ ...panels.createOwnerPanel(storage.getGlobal()), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
+      return true;
+    }
+    return true;
+  }
   if (!interaction.customId.startsWith("zyphor:")) return false;
   if (!interaction.guild) {
     await interaction.reply({ content: "Este painel só funciona dentro de um servidor.", flags: MessageFlags.Ephemeral });
@@ -102,6 +137,11 @@ async function handleButton(interaction) {
   const data = storage.getGuild(interaction.guild.id);
   if (!utils.canManageConfig(interaction.guild, interaction.member, data)) {
     await interaction.reply({ content: "Você não tem permissão para usar este painel.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  if (action === "permissions") {
+    const select = new RoleSelectMenuBuilder().setCustomId("zyphor:config-managers").setPlaceholder("Selecione os cargos gestores").setMinValues(0).setMaxValues(10);
+    await interaction.reply({ content: "Escolha os cargos que poderão usar /config neste servidor. O dono e administradores continuam com acesso.", components: [new ActionRowBuilder().addComponents(select)], flags: MessageFlags.Ephemeral });
     return true;
   }
   if (action === "back") {
@@ -169,6 +209,48 @@ async function handleRoomModal(interaction, modeId) {
 
 async function handleInteraction(interaction) {
   try {
+    if (interaction.isRoleSelectMenu() && interaction.customId === "zyphor:config-managers") {
+      const data = storage.getGuild(interaction.guild.id);
+      if (!utils.canManageConfig(interaction.guild, interaction.member, data)) {
+        await interaction.reply({ content: "Você não tem permissão para alterar gestores.", flags: MessageFlags.Ephemeral });
+        return true;
+      }
+      await storage.updateGuild(interaction.guild.id, current => {
+        current.permissions ||= {};
+        current.permissions.configManagers = interaction.values;
+        return current;
+      });
+      await interaction.update({ content: "Cargos gestores salvos. Eles já podem usar /config neste servidor.", components: [] });
+      return true;
+    }
+    if (interaction.isRoleSelectMenu() && interaction.customId === "zsowner:role-submit") {
+      if (interaction.user.id !== ticketSystem.OWNER_ID) {
+        await interaction.reply({ content: "Acesso negado.", flags: MessageFlags.Ephemeral });
+        return true;
+      }
+      storage.updateGlobal(data => {
+        data.rewardGuildId = interaction.guild.id;
+        data.rewardRoleId = interaction.values[0];
+        return data;
+      });
+      await interaction.update({ content: "Cargo de recompensa salvo nas configurações globais. A entrega automática ainda depende da integração de pagamento.", components: [] });
+      return true;
+    }
+    if (interaction.isModalSubmit() && interaction.customId === "zsowner:price-submit") {
+      if (interaction.user.id !== ticketSystem.OWNER_ID) {
+        await interaction.reply({ content: "Acesso negado.", flags: MessageFlags.Ephemeral });
+        return true;
+      }
+      const raw = interaction.fields.getTextInputValue("price").trim().replace(",", ".");
+      const price = Number(raw);
+      if (!Number.isFinite(price) || price < 0 || price > 100000) {
+        await interaction.reply({ content: "Informe um preço válido entre R$ 0,00 e R$ 100.000,00.", flags: MessageFlags.Ephemeral });
+        return true;
+      }
+      storage.updateGlobal(data => { data.roomPrice = Math.round(price * 100) / 100; return data; });
+      await interaction.reply({ content: "Preço por sala salvo: R$ " + (Math.round(price * 100) / 100).toFixed(2).replace(".", ",") + ".", flags: MessageFlags.Ephemeral });
+      return true;
+    }
     if (interaction.isButton()) return await handleButton(interaction);
     if (interaction.isModalSubmit() && String(interaction.customId || "").startsWith("zyphor:room:submit:")) {
       const modeId = interaction.customId.slice("zyphor:room:submit:".length);
