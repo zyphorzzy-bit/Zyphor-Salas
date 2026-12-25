@@ -11,8 +11,12 @@ if(!CLIENT_ID)throw new Error("A variável DISCORD_CLIENT_ID não está configur
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMembers,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent,GatewayIntentBits.GuildModeration],partials:[Partials.Channel,Partials.Message,Partials.GuildMember]});
 async function registerCommands(){
  const rest=new REST({version:"10"}).setToken(TOKEN);
+ for (const guild of client.guilds.cache.values()) {
+  try { await rest.put(Routes.applicationGuildCommands(CLIENT_ID, guild.id), { body: [] }); }
+  catch (error) { console.error("[ZYPhor Salas] Não foi possível limpar comandos antigos do servidor " + guild.id + ":", error); }
+ }
  await rest.put(Routes.applicationCommands(CLIENT_ID),{body:commands.allData.map(c=>c.toJSON())});
- console.log("[ZYPhor Salas] Novos comandos /config e /criar registrados.");
+ console.log("[ZYPhor Salas] Comandos globais /config e /criar registrados; comandos antigos dos servidores removidos.");
 }
 client.once("ready",async()=>{
  console.log("[ZYPhor Salas] Online como "+client.user.tag+" em "+client.guilds.cache.size+" servidor(es).");
@@ -20,7 +24,7 @@ client.once("ready",async()=>{
  try{await registerCommands();}catch(e){console.error("[ZYPhor Salas] Falha ao registrar comandos:",e);}
  try{await systems.initializeSystems(client);}catch(e){console.error("[ZYPhor Salas] Falha ao inicializar sistemas:",e);}
 });
-client.on("messageCreate",async m=>{try{if(await ticketSystem.handlePrefix(m))return;await commands.executePrefix(m);}catch(e){console.error("[ZYPhor Salas] Erro em messageCreate:",e);}});
+client.on("messageCreate",async m=>{try{await commands.executePrefix(m);}catch(e){console.error("[ZYPhor Salas] Erro em messageCreate:",e);}});
 client.on("interactionCreate",async i=>{
  try{
   if(i.isChatInputCommand()){await commands.execute(i);return;}
