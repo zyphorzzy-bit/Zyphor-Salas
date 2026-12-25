@@ -40,12 +40,13 @@ function createTextPanel(title, description, rows = []) {
   return { flags: MessageFlags.IsComponentsV2, components: [container, ...rows] };
 }
 function createHomePanel(guildName = "servidor") {
-  return createTextPanel(emoji("config") + " ZYPhor Salas — Configuração do servidor",
+  return createTextPanel(emoji("config") + " ZYPhor Salas — Configuração",
     emoji("users") + " Servidor: **" + String(guildName).slice(0,100) + "**\n" +
-    emoji("info") + " Configure os recursos deste servidor. O acesso é liberado ao dono, administradores e cargos gestores definidos.",
+    "Escolha uma área para configurar. As alterações são salvas separadamente neste servidor.",
     [
       createButtonRow(createButton("zyphor:rooms", "Salas e modos", ButtonStyle.Secondary, "modos"), createButton("zyphor:permissions", "Gestores", ButtonStyle.Secondary, "users")),
-      createButtonRow(createButton("zyphor:logs", "Registros", ButtonStyle.Secondary, "logs"), createButton("zyphor:back", "Atualizar painel", ButtonStyle.Secondary, "atualizar"))
+      createButtonRow(createButton("zyphor:logs", "Registros", ButtonStyle.Secondary, "logs"), createButton("zyphor:tickets", "Tickets", ButtonStyle.Secondary, "ticket")),
+      createButtonRow(createButton("zyphor:verification", "Verificação", ButtonStyle.Secondary, "senha"), createButton("zyphor:back", "Atualizar", ButtonStyle.Secondary, "atualizar"))
     ]);
 }
 function createOwnerPanel(settings = {}) {
