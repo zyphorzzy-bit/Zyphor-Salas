@@ -117,7 +117,12 @@ async function handle(i) {
       return i.reply({content:"Como os usuários abrirão tickets?",components:[row(sel)],flags:MessageFlags.Ephemeral});
     }
     if(choice==="topics-remove") {
-      const t=getConfig(i.guildId).systems.tickets;\n      if(!t.topics.length) return i.reply({content:"Não há assuntos cadastrados.",flags:MessageFlags.Ephemeral});\n      const sel=new StringSelectMenuBuilder().setCustomId("zs:remove-topic").setPlaceholder("Selecione o assunto para remover").addOptions(t.topics.slice(0,25).map((topic,n)=>({label:topic.slice(0,100),value:String(n)})));\n      return i.reply({content:"Qual assunto deseja remover?",components:[row(sel)],flags:MessageFlags.Ephemeral});\n    }\n    if(choice==="appearance"||choice==="topics") {
+      const t=getConfig(i.guildId).systems.tickets;
+      if(!t.topics.length) return i.reply({content:"Não há assuntos cadastrados.",flags:MessageFlags.Ephemeral});
+      const sel=new StringSelectMenuBuilder().setCustomId("zs:remove-topic").setPlaceholder("Selecione o assunto para remover").addOptions(t.topics.slice(0,25).map((topic,n)=>({label:topic.slice(0,100),value:String(n)})));
+      return i.reply({content:"Qual assunto deseja remover?",components:[row(sel)],flags:MessageFlags.Ephemeral});
+    }
+    if(choice==="appearance"||choice==="topics") {
       const modal=new ModalBuilder().setCustomId("zs:modal:"+choice).setTitle(choice==="topics"?"Adicionar assunto":"Aparência do painel");
       if(choice==="topics") modal.addComponents(row(new TextInputBuilder().setCustomId("topic").setLabel("Nome do novo assunto").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80)));
       else modal.addComponents(row(new TextInputBuilder().setCustomId("title").setLabel("Título").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100)),row(new TextInputBuilder().setCustomId("description").setLabel("Descrição").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1000)),row(new TextInputBuilder().setCustomId("image").setLabel("URL de imagem/GIF (opcional)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500)));
@@ -142,8 +147,11 @@ async function handle(i) {
     return i.reply({content:"Cargos salvos.",flags:MessageFlags.Ephemeral});
   }
   if(i.isStringSelectMenu() && i.customId==="zs:remove-topic") {
-    const index=Number(i.values[0]);\n    await save(i.guildId,d=>{if(index>=0&&index<d.systems.tickets.topics.length)d.systems.tickets.topics.splice(index,1);});
-    return i.reply({content:"Assunto removido.",flags:MessageFlags.Ephemeral});\n  }\n  if(i.isStringSelectMenu() && i.customId==="zs:set:mode") {
+    const index=Number(i.values[0]);
+    await save(i.guildId,d=>{if(index>=0&&index<d.systems.tickets.topics.length)d.systems.tickets.topics.splice(index,1);});
+    return i.reply({content:"Assunto removido.",flags:MessageFlags.Ephemeral});
+  }
+  if(i.isStringSelectMenu() && i.customId==="zs:set:mode") {
     await save(i.guildId,d=>{d.systems.tickets.mode=i.values[0];});
     return i.reply({content:"Modo de abertura atualizado.",flags:MessageFlags.Ephemeral});
   }
