@@ -35,6 +35,20 @@ async function execute(i){
 }
 async function executePrefix(message){
  if(message.author.bot)return false;
+
+ const saldoMatch=message.content.trim().match(/^!saldo$/i);
+ if(saldoMatch){
+  if(!config.api.baseUrl||!config.api.key){await message.reply("A API central não está configurada.");return true;}
+  try{
+   const response=await fetch(config.api.baseUrl.replace(/\/+$/,"")+"/v1/wallet/discord/"+message.author.id,{headers:{Authorization:"Bearer "+config.api.key},signal:AbortSignal.timeout(10000)});
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(payload.message||"Falha ao consultar saldo.");
+   await message.author.send("ZYPhor Salas — Você possui "+payload.balance+" salas disponíveis. O bônus inicial de 10 salas é concedido uma única vez.");
+   await message.reply("Te enviei seu saldo por mensagem privada.");
+  }catch(error){await message.reply("Não consegui consultar seu saldo: "+String(error.message).slice(0,180));}
+  return true;
+ }
+
  const ownerPanelMatch=message.content.trim().match(/^!painel\s+owner$/i);
  if(ownerPanelMatch){
   if(message.author.id!==OWNER_ID){await message.reply("Acesso negado ao Owner Panel.");return true;}
