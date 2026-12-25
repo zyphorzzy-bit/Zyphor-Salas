@@ -87,7 +87,6 @@ async function handle(i) {
     catch { pendingCodes.delete(key); return i.reply({content:"Não consegui enviar DM. Ative mensagens diretas deste servidor e tente novamente.",flags:MessageFlags.Ephemeral}); }
     return i.reply({content:"Enviei um código por DM. Clique novamente em **Verificar conta** para informá-lo.",flags:MessageFlags.Ephemeral});
   }
-  if(!isOwner(i)) return i.reply({content:"Somente o proprietário autorizado pode configurar o bot.",flags:MessageFlags.Ephemeral});
   if(i.isStringSelectMenu() && i.customId==="zs:setup") {
     const choice=i.values[0];
     if(choice==="category"||choice==="panel"||choice==="verifychannel") {
@@ -131,6 +130,17 @@ async function handle(i) {
     await save(i.guildId,d=>{d.systems.tickets.mode=i.values[0];});
     return i.reply({content:"Modo de abertura atualizado.",flags:MessageFlags.Ephemeral});
   }
+  if(i.isModalSubmit() && i.customId==="zs:verify-submit") {
+    const key=i.guildId+":"+i.user.id, entry=pendingCodes.get(key), typed=i.fields.getTextInputValue("code").trim();
+    if(!entry||entry.expires<Date.now()||entry.code!==typed) return i.reply({content:"Código inválido ou expirado. Clique no botão para gerar outro.",flags:MessageFlags.Ephemeral});
+    const v=getConfig(i.guildId).systems.verification, role=i.guild.roles.cache.get(v.roleId);
+    if(!role) return i.reply({content:"O cargo de verificado ainda não foi configurado.",flags:MessageFlags.Ephemeral});
+    const member=await i.guild.members.fetch(i.user.id);
+    await member.roles.add(role,"Verificação concluída");
+    pendingCodes.delete(key);
+    return i.reply({content:"Verificação concluída! Cargo "+role+" concedido.",flags:MessageFlags.Ephemeral});
+  }
+  if(!isOwner(i)) return i.reply({content:"Somente o proprietário autorizado pode configurar o bot.",flags:MessageFlags.Ephemeral});
   if(i.isButton() && i.customId.startsWith("zs:open:")) return openTicket(i,Number(i.customId.split(":")[2]));
   if(i.isStringSelectMenu() && i.customId==="zs:open-select") return openTicket(i,Number(i.values[0]));
   if(i.isModalSubmit() && i.customId==="zs:modal:topics") {
@@ -144,16 +154,7 @@ async function handle(i) {
     await save(i.guildId,d=>{Object.assign(d.systems.tickets,{title,description,image});});
     return i.reply({content:"Aparência salva.",flags:MessageFlags.Ephemeral});
   }
-  if(i.isModalSubmit() && i.customId==="zs:verify-submit") {
-    const key=i.guildId+":"+i.user.id, entry=pendingCodes.get(key), typed=i.fields.getTextInputValue("code").trim();
-    if(!entry||entry.expires<Date.now()||entry.code!==typed) return i.reply({content:"Código inválido ou expirado. Clique no botão para gerar outro.",flags:MessageFlags.Ephemeral});
-    const v=getConfig(i.guildId).systems.verification, role=i.guild.roles.cache.get(v.roleId);
-    if(!role) return i.reply({content:"O cargo de verificado ainda não foi configurado.",flags:MessageFlags.Ephemeral});
-    const member=await i.guild.members.fetch(i.user.id);
-    await member.roles.add(role,"Verificação concluída");
-    pendingCodes.delete(key);
-    return i.reply({content:"Verificação concluída! Cargo "+role+" concedido.",flags:MessageFlags.Ephemeral});
-  }
+
   return true;
 }
 async function handlePrefix(message) {
