@@ -2,7 +2,6 @@
 
 module.exports = {
   name: "ZYPhor Salas",
-  prefix: "!",
   language: "pt-BR",
   componentsV2: true,
   buttonStyle: "Secondary",
@@ -14,9 +13,9 @@ module.exports = {
     enabled: true,
     interval: 15000,
     activities: [
-      "ZYPhor Salas • !c <modo>",
       "ZYPhor Salas • gerenciamento de salas",
-      "ZYPhor Salas • /config"
+      "ZYPhor Salas • sistemas integrados",
+      "ZYPhor Salas • Dashboard"
     ]
   },
   storage: {
