@@ -217,7 +217,7 @@ async function handleButton(interaction) {
       return true;
     }
     const room = payload.room;
-    await sendLog(interaction.guild, "🗂️ Registro de sala atualizado por " + interaction.user + "\\nModo: **" + room.modeId + "**\\nEstado: **" + room.status + "**\\nRegistro: `" + room.id + "`");
+    await sendLog(interaction.guild, "🗂️ Registro de sala atualizado por " + interaction.user + "\nModo: **" + room.modeId + "**\nEstado: **" + room.status + "**\nRegistro: `" + room.id + "`");
     const container = new ContainerBuilder();
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
       "# ZYPhor Salas — " + (room.status === "running" ? "Sala iniciada" : "Sala encerrada") + "\n" +
@@ -287,7 +287,7 @@ async function handleRoomModal(interaction, modeId) {
     return interaction.editReply("Não foi possível registrar a sala: " + String(payload.message || "erro da API").slice(0, 300));
   }
   const room = payload.room;
-  await sendLog(interaction.guild, "🆕 Sala registrada por " + interaction.user + "\\nModo: **" + modeId + "**\\nID: `" + room.roomCode + "`\\nCapacidade: **" + room.capacity + "**");
+  await sendLog(interaction.guild, "🆕 Sala registrada por " + interaction.user + "\nModo: **" + modeId + "**\nID: `" + room.roomCode + "`\nCapacidade: **" + room.capacity + "**");
   const container = new ContainerBuilder();
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
     "# ZYPhor Salas — Registro concluído\n" +
