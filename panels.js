@@ -42,7 +42,7 @@ function createHomePanel() {
 
 function createSimplePanel(title, description) {
   const container = new ContainerBuilder();
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ZYPhor Salas — ${title}\n${description}`));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent("# ZYPhor Salas — " + title + "\n" + description));
   container.addSeparatorComponents(new SeparatorBuilder());
   return { flags: MessageFlags.IsComponentsV2, components: [container, createButtonRow(createButton("zyphor:back", "Voltar"))] };
 }
@@ -50,20 +50,26 @@ function createSimplePanel(title, description) {
 function createModePanel(mode) {
   const settings = mode.settings && typeof mode.settings === "object" ? mode.settings : {};
   const details = Object.keys(settings).length
-    ? Object.entries(settings).map(([key, value]) => `・**${key}:** ${typeof value === "string" ? value : JSON.stringify(value)}`).join("\n").slice(0, 2500)
+    ? Object.entries(settings).map(([key, value]) => "・**" + key + ":** " + (typeof value === "string" ? value : JSON.stringify(value))).join("\n").slice(0, 2500)
     : "Este modo ainda não possui configurações detalhadas cadastradas.";
+  const name = String(mode.name || "Sem nome").slice(0, 80);
+  const id = String(mode.id || "").slice(0, 40);
+  const text = "# ZYPhor Salas — Modo encontrado\n" +
+    "**Nome:** " + name + "\n" +
+    "**Identificador:** " + id + "\n\n" +
+    "**Configurações deste modo**\n" + details + "\n\n" +
+    "O comando !c identificou o modo cadastrado. A criação de sala dentro do Free Fire depende de uma integração de jogo autorizada; este painel não finge criar uma sala no jogo.";
   const container = new ContainerBuilder();
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    `# ZYPhor Salas — Modo encontrado\n**Nome:** ${String(mode.name || "Sem nome").slice(0, 80)}\n**Identificador:** \`${String(mode.id || "").slice(0, 40)}\`\n\n**Configurações deste modo**\n${details}\n\nO comando `!c` identificou o modo cadastrado. A criação de sala dentro do Free Fire depende de uma integração de jogo autorizada; este painel não finge criar uma sala no jogo.`
-  ));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
   return { flags: MessageFlags.IsComponentsV2, components: [container] };
 }
 
 function createModeNotFoundPanel(identifier) {
   const container = new ContainerBuilder();
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    `# ZYPhor Salas — Modo não encontrado\nNão existe um modo cadastrado com o identificador **${String(identifier).slice(0, 80)}**.\n\nConfira o nome ou ID no Dashboard e tente novamente com `!c <modo>`.`
-  ));
+  const text = "# ZYPhor Salas — Modo não encontrado\n" +
+    "Não existe um modo cadastrado com o identificador " + String(identifier).slice(0, 80) + ".\n\n" +
+    "Confira o nome ou ID no Dashboard e tente novamente com !c <modo>.";
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
   return { flags: MessageFlags.IsComponentsV2, components: [container] };
 }
 
