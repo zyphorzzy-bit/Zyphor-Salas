@@ -101,6 +101,10 @@ async function handleButton(interaction) {
   }
 
   const action = interaction.customId.slice("zyphor:".length);
+  if (["rooms","logs","tickets","verification"].includes(action) && !canConfigure(interaction)) {
+    await interaction.reply({content:"Você não tem permissão para configurar este servidor.",flags:MessageFlags.Ephemeral});
+    return true;
+  }
   if (action === "rooms") {
     const menu = settingsMenu("rooms-choice", "O que deseja configurar?", [
       {label:"Canal de salas",value:"channel",description:"Canal de referência para o sistema"},
