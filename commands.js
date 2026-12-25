@@ -2,9 +2,8 @@
 
 const { SlashCommandBuilder, MessageFlags } = require("discord.js");
 const config = require("./config");
-const storage = require("./storage");
-const utils = require("./utils");
 const panels = require("./panels");
+const ticketSystem = require("./ticket-system");
 
 const configCommand = new SlashCommandBuilder()
   .setName("config")
@@ -17,24 +16,21 @@ async function executeConfig(interaction) {
   if (!interaction.guild) return interaction.reply({ content: "Use este comando dentro de um servidor.", flags: MessageFlags.Ephemeral });
   return interaction.reply(ticketSystem.adminPanel());
 }
-
 async function executePrefix(message) {
   if (!message.guild || message.author.bot) return false;
-  const match = message.content.match(/^!c\s+(.+)$/i);
+  const match = message.content.match(/^!c\\s+(.+)$/i);
   if (!match) return false;
-
   const identifier = match[1].trim();
   if (!identifier || identifier.length > 80) {
     await message.reply("Informe o identificador de um modo cadastrado. Exemplo: !c md1.");
     return true;
   }
   if (!config.api.baseUrl || !config.api.key) {
-    await message.reply("A integração com a API ainda não está configurada. Defina ZYPHOR_API (endereço da API) e API_KEY (chave secreta) nas variáveis do bot.");
+    await message.reply("A integração com a API ainda não está configurada. Defina ZYPHOR_API e ZYPHOR_API_KEY nas variáveis do bot.");
     return true;
   }
-
   try {
-    const baseUrl = config.api.baseUrl.replace(/\/+$/, "");
+    const baseUrl = config.api.baseUrl.replace(/\\/+$/, "");
     const response = await fetch(baseUrl + "/v1/modes?limit=100", {
       headers: { Authorization: "Bearer " + config.api.key },
       signal: AbortSignal.timeout(10000)
@@ -43,10 +39,7 @@ async function executePrefix(message) {
     if (!response.ok) throw new Error(payload.message || ("API respondeu " + response.status));
     const modes = Array.isArray(payload.modes) ? payload.modes : [];
     const normalized = identifier.toLocaleLowerCase("pt-BR");
-    const mode = modes.find(item =>
-      String(item.id || "").toLocaleLowerCase("pt-BR") === normalized ||
-      String(item.name || "").toLocaleLowerCase("pt-BR") === normalized
-    );
+    const mode = modes.find(item => String(item.id || "").toLocaleLowerCase("pt-BR") === normalized || String(item.name || "").toLocaleLowerCase("pt-BR") === normalized);
     if (!mode) {
       await message.reply(panels.createModeNotFoundPanel(identifier));
       return true;
@@ -59,5 +52,4 @@ async function executePrefix(message) {
     return true;
   }
 }
-
 module.exports = { data: configCommand, execute: executeConfig, executePrefix };
