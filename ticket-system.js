@@ -178,33 +178,17 @@ async function handle(i) {
     if(entry.dmMessage) await entry.dmMessage.delete().catch(()=>{});
     return i.reply({content:"Verificação concluída! Cargo "+role+" concedido.",flags:MessageFlags.Ephemeral});
   }
-  if(!isOwner(i)) return i.reply({content:"Somente o proprietário autorizado pode configurar o bot.",flags:MessageFlags.Ephemeral});
-  return true;
+  return false;
 }
 async function handlePrefix(message) {
-  if(!message.guild||message.author.bot||!/^!([fa])$/i.test(message.content.trim())) return false;
-  const channel=message.channel;
-  if(!String(channel.topic||"").startsWith("zyphor-ticket:")) return false;
-  const data=getConfig(message.guild.id), roles=data.systems.tickets.staffRoles||[];
-  if(!isStaff(message.member,roles)) { await message.reply("Somente a equipe de atendimento configurada pode usar este comando."); return true; }
-  if(message.content.trim().toLowerCase()==="!a") {
-    const parts=String(channel.topic).split(":");
-    if(parts[2]!=="unclaimed") { await message.reply("Este ticket já foi assumido."); return true; }
-    await channel.setTopic("zyphor-ticket:"+parts[1]+":"+message.author.id);
-    await channel.send("Atendimento assumido por "+message.author+".");
-    await message.delete().catch(()=>{});
-    return true;
-  }
-  await channel.send("Ticket encerrado por "+message.author+". Este canal será removido em 5 segundos.");
-  await sendLog(message.guild,"🔒 Ticket encerrado por "+message.author+" em "+channel+".");
-  setTimeout(()=>channel.delete("Ticket encerrado pela equipe").catch(()=>{}),5000);
-  await message.delete().catch(()=>{});
-  return true;
+  return false;
 }
+
 async function publishConfiguredPanel(guild,type) {
   if(type!=="tickets"&&type!=="verification") throw new Error("Tipo de painel inválido.");
   const d=getConfig(guild.id);
-  const settings=type==="tickets"?d.systems.tickets:d.systems.verification;\n  if(settings.enabled===false) throw new Error("Este sistema está desativado. Ative-o em /config antes de publicar.");
+  const settings=type==="tickets"?d.systems.tickets:d.systems.verification;
+  if(settings.enabled===false) throw new Error("Este sistema está desativado. Ative-o em /config antes de publicar.");
   const idKey=type==="tickets"?"panelChannelId":"channelId";
   const configuredId=String(settings[idKey]||"").trim();
   if(!configuredId) {
