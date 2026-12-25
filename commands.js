@@ -43,7 +43,8 @@ async function executePrefix(message){
    const response=await fetch(config.api.baseUrl.replace(/\/+$/,"")+"/v1/store",{headers:{Authorization:"Bearer "+config.api.key},signal:AbortSignal.timeout(10000)});
    const payload=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(payload.message||"Falha ao carregar a loja.");
-   await message.reply({...panels.createOwnerPanel(payload.store||{}),flags:MessageFlags.IsComponentsV2});
+   await message.author.send({...panels.createOwnerPanel(payload.store||{}),flags:MessageFlags.IsComponentsV2});
+   await message.reply("Owner Panel enviado na sua DM.");
   }catch(error){await message.reply("Não consegui abrir o Owner Panel: "+String(error.message).slice(0,200));}
   return true;
  }
