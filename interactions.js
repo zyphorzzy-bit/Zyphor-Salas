@@ -307,10 +307,12 @@ async function handleInteraction(interaction) {
         if (key === "tickets-choice" && value === "appearance") {
           const current = storage.getGuild(interaction.guild.id).systems.tickets;
           const modal = new ModalBuilder().setCustomId("zyphor:set:tickets-appearance").setTitle("Aparência dos tickets");
+          const imageField = new TextInputBuilder().setCustomId("image").setLabel("URL HTTPS de imagem/GIF (opcional)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500);
+          if (current.image) imageField.setValue(current.image);
           modal.addComponents(
             new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("title").setLabel("Título do painel").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100).setValue(current.title || "Central de atendimento")),
             new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("description").setLabel("Descrição").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1000).setValue(current.description || "Escolha um assunto para abrir seu ticket.")),
-            new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("image").setLabel("URL HTTPS de imagem/GIF (opcional)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500).setValue(current.image || "https://example.com/imagem.png"))
+            new ActionRowBuilder().addComponents(imageField)
           );
           await interaction.showModal(modal);
           return true;
