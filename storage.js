@@ -14,18 +14,18 @@ function ensureDirectories() {
 }
 
 function validateGuildId(guildId) {
-  if (!/^\\d{17,20}$/.test(String(guildId))) throw new Error("ID de servidor inválido.");
+  if (!/^\d{17,20}$/.test(String(guildId))) throw new Error("ID de servidor inválido.");
 }
 
 function getGuildPath(guildId) {
   validateGuildId(guildId);
-  return path.join(serverDirectory, `${guildId}.json`);
+  return path.join(serverDirectory, String(guildId) + ".json");
 }
 
 function defaultGuildData(guildId) {
   return {
     version: 2,
-    guildId,
+    guildId: guildId,
     settings: { prefix: "!", language: "pt-BR" },
     permissions: { configManagers: [], staffRoles: [], supportRoles: [] },
     systems: { rooms: { enabled: true, panelChannel: null, adminRoles: [], roomCounter: 0 } }
@@ -39,16 +39,16 @@ function readGuild(guildId) {
   try {
     const saved = JSON.parse(fs.readFileSync(filePath, "utf8"));
     if (saved.guildId !== guildId) throw new Error("O arquivo pertence a outro servidor.");
-    return { ...defaultGuildData(guildId), ...saved };
+    return Object.assign(defaultGuildData(guildId), saved);
   } catch (error) {
-    throw new Error(`Não foi possível ler a configuração do servidor ${guildId}: ${error.message}`);
+    throw new Error("Não foi possível ler a configuração do servidor " + guildId + ": " + error.message);
   }
 }
 
 function saveGuild(guildId, data) {
   ensureDirectories();
   const filePath = getGuildPath(guildId);
-  const temporaryPath = `${filePath}.tmp`;
+  const temporaryPath = filePath + ".tmp";
   data.guildId = guildId;
   data.version = 2;
   fs.writeFileSync(temporaryPath, JSON.stringify(data, null, 2), "utf8");
@@ -68,5 +68,6 @@ async function updateGuild(guildId, updater) {
   finally { if (queues.get(guildId) === current) queues.delete(guildId); }
 }
 
-module.exports = { ensureDirectories, defaultGuildData, getGuildPath, getGuild, readGuild, saveGuild, updateGuild };
 function getGuild(guildId) { return readGuild(guildId); }
+
+module.exports = { ensureDirectories, defaultGuildData, getGuildPath, getGuild, readGuild, saveGuild, updateGuild };
