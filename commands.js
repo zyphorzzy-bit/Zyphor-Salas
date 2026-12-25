@@ -154,6 +154,29 @@ async function executePrefix(message) {
     return true;
   }
 
+  // !enviar verificação publica o painel já configurado, sem reabrir /config.
+  if (/^!enviar\\s+verifica(?:ção|cao)\\s*$/i.test(message.content.trim())) {
+    const guildData = storage.getGuild(message.guild.id);
+    if (!utils.canManageConfig(message.guild, message.member, guildData)) {
+      await message.reply("Sem permissão. Somente o dono do servidor, administradores ou cargos gestores podem publicar a verificação.");
+      return true;
+    }
+
+    try {
+      const channel = await ticketSystem.publishConfiguredPanel(message.guild, "verification");
+      await message.reply("Painel de verificação publicado com sucesso em " + channel + ".");
+    } catch (error) {
+      console.error("[ZYPhor Salas] Falha no comando !enviar verificação:", {
+        guildId: message.guild.id,
+        userId: message.author.id,
+        message: error.message,
+        stack: error.stack
+      });
+      await message.reply(error.message || "Não foi possível publicar o painel de verificação. Confira os logs do bot.");
+    }
+    return true;
+  }
+
   // !c aceita o nome completo do modo ou seu identificador.
   const match = message.content.match(/^!c\s+(.+)$/i);
   if (!match) return false;
