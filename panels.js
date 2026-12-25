@@ -37,7 +37,7 @@ function createHomePanel(guildName = "servidor") {
     "・Salas e modos: gerencie os modos cadastrados.",
     [
       createButtonRow(
-        createButton("zyphor:verification", "Verificação por ticket", ButtonStyle.Success, "senha"),
+        createButton("zyphor:verification", "Verificação", ButtonStyle.Success, "senha"),
         createButton("zyphor:logs", "Registros e logs", ButtonStyle.Secondary, "logs")
       ),
       createButtonRow(
