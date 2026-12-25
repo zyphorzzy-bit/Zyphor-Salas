@@ -341,6 +341,7 @@ async function handleRoomModal(interaction, modeId) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 402 && payload.error === "insufficient_balance") {
+      if (!payload.pixEnabled || Number(payload.roomPrice) <= 0) return interaction.editReply("Seu saldo acabou, mas a loja ainda não está configurada pelo proprietário. Tente novamente mais tarde.");
       const menu = new StringSelectMenuBuilder().setCustomId("zsstore:buy-quantity").setPlaceholder("Escolha quantas salas deseja comprar").setMinValues(1).setMaxValues(1)
         .addOptions([5, 10, 25, 50, 100].map(q => ({ label: q + " salas", value: String(q), description: "Total: R$ " + (Number(payload.roomPrice || 0) * q).toFixed(2).replace(".", ",") })));
       return interaction.editReply({ content: "## ZYPhor Salas — Saldo insuficiente\nSeu saldo acabou. Escolha um pacote para comprar mais salas." + (payload.pixEnabled ? "" : "\nO Pix ainda não foi configurado pelo proprietário."), components: [new ActionRowBuilder().addComponents(menu)] });
