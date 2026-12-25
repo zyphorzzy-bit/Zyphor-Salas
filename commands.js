@@ -44,19 +44,21 @@ async function executeConfig(interaction) {
 
 async function showModePanel(target, identifier, ephemeral = false) {
   if (!identifier || identifier.length > 80) {
-    const message = "Informe o nome completo ou identificador de um modo cadastrado.";
-    if (target.reply) return target.reply({ content: message, ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {}) });
-    return false;
+    return target.reply({
+      content: "Informe o nome completo ou identificador de um modo cadastrado.",
+      ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {})
+    });
   }
 
   if (!config.api.baseUrl || !config.api.key) {
-    const message = "A integração com a API ainda não está configurada. Defina ZYPHOR_API e ZYPHOR_API_KEY nas variáveis do bot.";
-    if (target.reply) return target.reply({ content: message, ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {}) });
-    return false;
+    return target.reply({
+      content: "A integração com a API ainda não está configurada. Defina ZYPHOR_API e ZYPHOR_API_KEY nas variáveis do bot.",
+      ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {})
+    });
   }
 
   try {
-    const baseUrl = config.api.baseUrl.replace(/\\/+$/, "");
+    const baseUrl = config.api.baseUrl.replace(/\/+$/, "");
     const response = await fetch(baseUrl + "/v1/modes?limit=100", {
       headers: { Authorization: "Bearer " + config.api.key },
       signal: AbortSignal.timeout(10000)
@@ -71,14 +73,13 @@ async function showModePanel(target, identifier, ephemeral = false) {
       String(item.name || "").toLocaleLowerCase("pt-BR") === normalized
     );
 
-    if (!mode) {
-      const panel = panels.createModeNotFoundPanel(identifier);
-      if (ephemeral) panel.flags = MessageFlags.Ephemeral;
-      return target.reply(panel);
-    }
+    const panel = mode
+      ? panels.createModePanel(mode)
+      : panels.createModeNotFoundPanel(identifier);
 
-    const panel = panels.createModePanel(mode);
-    if (ephemeral) panel.flags = MessageFlags.Ephemeral;
+    // A resposta do /criar já foi adiada como privada e Components V2.
+    // Não tente alterar os flags ao editar a resposta original.
+    if (ephemeral) delete panel.flags;
     return target.reply(panel);
   } catch (error) {
     console.error("[ZYPhor Salas] Falha ao consultar modo:", error);
@@ -101,8 +102,12 @@ async function execute(interaction) {
         flags: MessageFlags.Ephemeral
       });
     }
+
     const identifier = interaction.options.getString("modo", true).trim();
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({
+      flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
+    });
+
     return showModePanel({
       reply: payload => interaction.editReply(payload)
     }, identifier, true);
@@ -111,8 +116,9 @@ async function execute(interaction) {
 
 async function executePrefix(message) {
   if (!message.guild || message.author.bot) return false;
-  const match = message.content.match(/^!c\\s+(.+)$/i);
+  const match = message.content.match(/^!c\s+(.+)$/i);
   if (!match) return false;
+
   const identifier = match[1].trim();
   await showModePanel({
     reply: payload => message.reply(payload)
