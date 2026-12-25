@@ -9,6 +9,9 @@ const {
   ButtonBuilder,
   ButtonStyle,
   RoleSelectMenuBuilder,
+  ChannelSelectMenuBuilder,
+  StringSelectMenuBuilder,
+  ChannelType,
   ContainerBuilder,
   TextDisplayBuilder
 } = require("discord.js");
@@ -19,10 +22,28 @@ const panels = require("./panels");
 const ticketSystem = require("./ticket-system");
 
 const SYSTEMS = {
-  rooms: { title: "Salas e modos", description: "Os modos são cadastrados no Dashboard. Use !c <identificador> para localizar um modo." },
-  permissions: { title: "Permissões", description: "As permissões de gerenciamento serão configuradas por servidor." },
-  logs: { title: "Registros", description: "Os canais de registros serão configurados nesta área." }
+  rooms: { title: "Salas e modos", description: "Configure o canal de referência e os cargos que podem administrar as salas deste servidor." },
+  permissions: { title: "Permissões", description: "Defina os cargos gestores que podem abrir e alterar o /config neste servidor." },
+  logs: { title: "Registros", description: "Escolha o canal que receberá os registros do sistema." },
+  tickets: { title: "Tickets", description: "Configure a categoria, o canal do painel, a equipe e o modo de abertura dos tickets." },
+  verification: { title: "Verificação", description: "Configure o canal de verificação e o cargo concedido após a validação." }
 };
+
+function canConfigure(interaction) {
+  return utils.canManageConfig(interaction.guild, interaction.member, storage.getGuild(interaction.guild.id));
+}
+function channelMenu(id, placeholder, types) {
+  return new ChannelSelectMenuBuilder().setCustomId("zyphor:set:" + id)
+    .setPlaceholder(placeholder).setChannelTypes(...types).setMinValues(1).setMaxValues(1);
+}
+function roleMenu(id, placeholder, max = 10) {
+  return new RoleSelectMenuBuilder().setCustomId("zyphor:set:" + id)
+    .setPlaceholder(placeholder).setMinValues(0).setMaxValues(max);
+}
+function settingsMenu(id, placeholder, options) {
+  return new StringSelectMenuBuilder().setCustomId("zyphor:set:" + id)
+    .setPlaceholder(placeholder).addOptions(...options);
+}
 
 function roomModal(modeId, defaultCapacity = 48) {
   const modal = new ModalBuilder()
@@ -80,6 +101,34 @@ async function handleButton(interaction) {
   }
 
   const action = interaction.customId.slice("zyphor:".length);
+  if (action === "rooms") {
+    const menu = settingsMenu("rooms-choice", "O que deseja configurar?", [
+      {label:"Canal de salas",value:"channel",description:"Canal de referência para o sistema"},
+      {label:"Cargos administradores",value:"roles",description:"Cargos autorizados a administrar salas"}
+    ]);
+    await interaction.reply({content:"**Salas e modos** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+    return true;
+  }
+  if (action === "logs") {
+    const menu = channelMenu("logs-channel", "Selecione o canal de registros", [ChannelType.GuildText, ChannelType.GuildAnnouncement]);
+    await interaction.reply({content:"Selecione o canal que receberá os registros:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+    return true;
+  }
+  if (action === "tickets") {
+    const menu = settingsMenu("tickets-choice", "O que deseja configurar?", [
+      {label:"Categoria",value:"category"},{label:"Canal do painel",value:"panel"},
+      {label:"Equipe de atendimento",value:"staff"},{label:"Modo de abertura",value:"mode"}
+    ]);
+    await interaction.reply({content:"**Tickets** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+    return true;
+  }
+  if (action === "verification") {
+    const menu = settingsMenu("verification-choice", "O que deseja configurar?", [
+      {label:"Canal de verificação",value:"channel"},{label:"Cargo de verificado",value:"role"}
+    ]);
+    await interaction.reply({content:"**Verificação** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+    return true;
+  }
   const createMatch = action.match(/^room:create:([a-z0-9_-]{2,40})$/i);
   if (createMatch) {
     if (!config.api.baseUrl || !config.api.key) {
@@ -209,6 +258,67 @@ async function handleRoomModal(interaction, modeId) {
 
 async function handleInteraction(interaction) {
   try {
+    if (interaction.guild && interaction.customId && String(interaction.customId).startsWith("zyphor:set:")) {
+      if (!canConfigure(interaction)) {
+        await interaction.reply({content:"Você não tem permissão para alterar estas configurações.",flags:MessageFlags.Ephemeral});
+        return true;
+      }
+      const key = interaction.customId.slice("zyphor:set:".length);
+      const value = interaction.values?.[0];
+      if (interaction.isStringSelectMenu()) {
+        if (key === "rooms-choice") {
+          const menu = value === "channel"
+            ? channelMenu("rooms-channel", "Selecione o canal de salas", [ChannelType.GuildText, ChannelType.GuildAnnouncement])
+            : roleMenu("rooms-roles", "Selecione os cargos administradores");
+          await interaction.reply({content:"Selecione a configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+          return true;
+        }
+        if (key === "tickets-choice") {
+          const menu = value === "category"
+            ? channelMenu("tickets-category", "Selecione a categoria", [ChannelType.GuildCategory])
+            : value === "panel"
+              ? channelMenu("tickets-panel", "Selecione o canal do painel", [ChannelType.GuildText])
+              : value === "staff"
+                ? roleMenu("tickets-staff", "Selecione os cargos de atendimento", 2)
+                : settingsMenu("tickets-mode", "Escolha o modo de abertura", [{label:"Botões",value:"button"},{label:"Menu de seleção",value:"select"}]);
+          await interaction.reply({content:"Selecione a opção:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+          return true;
+        }
+        if (key === "verification-choice") {
+          const menu = value === "channel"
+            ? channelMenu("verification-channel", "Selecione o canal de verificação", [ChannelType.GuildText])
+            : roleMenu("verification-role", "Selecione o cargo de verificado", 1);
+          await interaction.reply({content:"Selecione a opção:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+          return true;
+        }
+        if (key === "tickets-mode") {
+          await storage.updateGuild(interaction.guild.id, d => { d.systems.tickets.mode = value; return d; });
+          await interaction.update({content:"Modo de abertura dos tickets salvo: **"+(value==="select"?"menu de seleção":"botões")+"**.",components:[]});
+          return true;
+        }
+      }
+      if (interaction.isChannelSelectMenu() || interaction.isRoleSelectMenu()) {
+        const selected = interaction.values;
+        await storage.updateGuild(interaction.guild.id, d => {
+          d.systems ||= {};
+          d.systems.rooms ||= {enabled:true,panelChannel:null,adminRoles:[],roomCounter:0};
+          d.systems.logs ||= {channelId:null};
+          d.systems.tickets ||= {categoryId:null,panelChannelId:null,staffRoles:[],mode:"button",title:"Central de atendimento",description:"Escolha um assunto para abrir seu ticket.",image:"",topics:["Suporte","Dúvidas"]};
+          d.systems.verification ||= {channelId:null,roleId:null};
+          if(key==="rooms-channel") d.systems.rooms.panelChannel=selected[0];
+          else if(key==="rooms-roles") d.systems.rooms.adminRoles=selected;
+          else if(key==="logs-channel") d.systems.logs.channelId=selected[0];
+          else if(key==="tickets-category") d.systems.tickets.categoryId=selected[0];
+          else if(key==="tickets-panel") d.systems.tickets.panelChannelId=selected[0];
+          else if(key==="tickets-staff") d.systems.tickets.staffRoles=selected;
+          else if(key==="verification-channel") d.systems.verification.channelId=selected[0];
+          else if(key==="verification-role") d.systems.verification.roleId=selected[0];
+          return d;
+        });
+        await interaction.update({content:"Configuração salva neste servidor.",components:[]});
+        return true;
+      }
+    }
     if (interaction.isRoleSelectMenu() && interaction.customId === "zyphor:config-managers") {
       const data = storage.getGuild(interaction.guild.id);
       if (!utils.canManageConfig(interaction.guild, interaction.member, data)) {
