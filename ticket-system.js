@@ -152,11 +152,17 @@ async function handle(i) {
       return i.showModal(modal);
     }
     const code=String(Math.floor(100000+Math.random()*900000));
-    pendingCodes.set(key,{code,expires:Date.now()+10*60*1000});
+    const entry={code,expires:Date.now()+5*60*1000,dmMessage:null};
+    pendingCodes.set(key,entry);
     const dm=new ContainerBuilder();
-    dm.addTextDisplayComponents(new TextDisplayBuilder().setContent("# Código de verificação\nServidor: **"+guild.name+"**\n\n**Seu código:** `"+code+"`\nToque e segure o código para copiar.\nEle expira em 10 minutos. Não compartilhe com ninguém."));
+    dm.addTextDisplayComponents(new TextDisplayBuilder().setContent("# Código de verificação\nServidor: **"+guild.name+"**\n\n**Seu código:** `"+code+"`\nToque e segure o código para copiar.\nEle expira em 5 minutos; depois disso esta mensagem será apagada. Não compartilhe com ninguém."));
     try {
-      await i.user.send({flags:MessageFlags.IsComponentsV2,components:[dm,row(new ButtonBuilder().setCustomId("zs:copycode:"+guild.id).setLabel("Copiar código").setStyle(ButtonStyle.Primary))]});
+      entry.dmMessage=await i.user.send({flags:MessageFlags.IsComponentsV2,components:[dm,row(new ButtonBuilder().setCustomId("zs:copycode:"+guild.id).setLabel("Copiar código").setStyle(ButtonStyle.Primary))]});
+      setTimeout(async()=>{
+        if(pendingCodes.get(key)!==entry) return;
+        pendingCodes.delete(key);
+        if(entry.dmMessage) await entry.dmMessage.delete().catch(()=>{});
+      },5*60*1000);
     } catch {
       pendingCodes.delete(key);
       return i.reply({content:"Não consegui enviar DM. Ative mensagens diretas deste servidor e tente novamente.",flags:MessageFlags.Ephemeral});
@@ -175,6 +181,7 @@ async function handle(i) {
     await member.roles.add(role,"Verificação concluída");
     await sendLog(i.guild,"✅ "+i.user+" concluiu a verificação e recebeu o cargo **"+role.name+"**.");
     pendingCodes.delete(key);
+    if(entry.dmMessage) await entry.dmMessage.delete().catch(()=>{});
     return i.reply({content:"Verificação concluída! Cargo "+role+" concedido.",flags:MessageFlags.Ephemeral});
   }
   if(!isOwner(i)) return i.reply({content:"Somente o proprietário autorizado pode configurar o bot.",flags:MessageFlags.Ephemeral});
