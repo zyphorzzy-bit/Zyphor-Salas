@@ -6,6 +6,8 @@ const {
   TextInputBuilder,
   TextInputStyle,
   ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ContainerBuilder,
   TextDisplayBuilder
 } = require("discord.js");
@@ -46,6 +48,38 @@ async function handleButton(interaction) {
   const createMatch = action.match(/^room:create:([a-z0-9_-]{2,40})$/i);
   if (createMatch) {
     await interaction.showModal(roomModal(createMatch[1]));
+    return true;
+  }
+  const roomActionMatch = action.match(/^room:(go|end):([0-9a-f-]{36})$/i);
+  if (roomActionMatch) {
+    if (!config.api.baseUrl || !config.api.key) {
+      await interaction.reply({ content: "A API não está configurada.", flags: MessageFlags.Ephemeral });
+      return true;
+    }
+    const baseUrl = config.api.baseUrl.replace(/\\/+$/, "");
+    const response = await fetch(baseUrl + "/v1/rooms/" + roomActionMatch[2] + "/" + roomActionMatch[1], {
+      method: "POST",
+      headers: { Authorization: "Bearer " + config.api.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ actorId: interaction.user.id }),
+      signal: AbortSignal.timeout(12000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      await interaction.reply({ content: String(payload.message || "A API recusou esta ação.").slice(0, 300), flags: MessageFlags.Ephemeral });
+      return true;
+    }
+    const room = payload.room;
+    const container = new ContainerBuilder();
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      "# ZYPhor Salas — " + (room.status === "running" ? "Sala iniciada" : "Sala encerrada") + "\\n" +
+      "**Registro:** " + room.id + "\\n" +
+      "**Modo:** " + room.modeId + "\\n" +
+      "**Estado:** " + room.status
+    ));
+    await interaction.update({
+      flags: MessageFlags.IsComponentsV2,
+      components: [container]
+    });
     return true;
   }
 
@@ -110,7 +144,11 @@ async function handleRoomModal(interaction, modeId) {
     "**Estado:** Aguardando\n\n" +
     "Os dados foram salvos na API. Isso registra a sala informada; não cria uma sala automaticamente dentro do Free Fire."
   ));
-  return interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [container] });
+  const actions = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("zyphor:room:go:" + room.id).setLabel("Iniciar registro").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("zyphor:room:end:" + room.id).setLabel("Encerrar registro").setStyle(ButtonStyle.Danger)
+  );
+  return interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [container, actions] });
 }
 
 async function handleInteraction(interaction) {
