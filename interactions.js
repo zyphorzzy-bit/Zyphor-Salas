@@ -388,7 +388,7 @@ async function handleInteraction(interaction) {
             await interaction.reply({content:"Escolha uma opção válida de perfil.",flags:MessageFlags.Ephemeral});
             return true;
           }
-          const modal = new ModalBuilder().setCustomId("zyphor:set:profile-submit").setTitle("Editar perfil do Gojo");
+          const modal = new ModalBuilder().setCustomId("zyphor:set:profile-submit:"+selected.join(",")).setTitle("Editar perfil do Gojo");
           modal.addComponents(...fields.map(field => new ActionRowBuilder().addComponents(field)));
           await interaction.showModal(modal);
           return true;
@@ -436,11 +436,13 @@ async function handleInteraction(interaction) {
           return true;
         }
       }
-        if (interaction.isModalSubmit() && key === "profile-submit") {
-        const nick = interaction.fields.getTextInputValue("nick").trim();
-        const bio = interaction.fields.getTextInputValue("bio").trim();
-        const avatarUrl = interaction.fields.getTextInputValue("avatar").trim();
-        const bannerUrl = interaction.fields.getTextInputValue("banner").trim();
+        if (interaction.isModalSubmit() && key.startsWith("profile-submit:")) {
+        const selectedFields = key.slice("profile-submit:".length).split(",");
+        const readField = id => selectedFields.includes(id) ? interaction.fields.getTextInputValue(id).trim() : "";
+        const nick = readField("nick");
+        const bio = readField("bio");
+        const avatarUrl = readField("avatar");
+        const bannerUrl = readField("banner");
         if (nick.length > 32 || bio.length > 190) {
           await interaction.reply({content:"O nome aceita até 32 caracteres e a bio até 190.",flags:MessageFlags.Ephemeral});
           return true;
