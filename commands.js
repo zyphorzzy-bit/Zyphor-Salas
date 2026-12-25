@@ -155,7 +155,7 @@ async function executePrefix(message) {
   }
 
   // !enviar verificação publica o painel já configurado, sem reabrir /config.
-  if (/^!enviar\\s+verifica(?:ção|cao)\\s*$/i.test(message.content.trim())) {
+  if (/^!enviar\s+verifica(?:ção|cao)\s*$/i.test(message.content.trim())) {
     const guildData = storage.getGuild(message.guild.id);
     if (!utils.canManageConfig(message.guild, message.member, guildData)) {
       await message.reply("Sem permissão. Somente o dono do servidor, administradores ou cargos gestores podem publicar a verificação.");
