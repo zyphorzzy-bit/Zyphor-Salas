@@ -52,6 +52,8 @@ function createOwnerPanel(settings = {}) {
   const price = Number(settings.roomPrice || 0);
   const pixConfigured = settings.pixEnabled === true || Boolean(settings.pixKeyConfigured) || Boolean(settings.pixKey && !String(settings.pixKey).startsWith("••"));
   const receiver = settings.pixReceiver || "Não definido";
+  const guildId = settings.rewardGuildId || "Não definido";
+  const roleId = settings.rewardRoleId || "Não definido";
   return createTextPanel(
     emoji("rank") + " ZYPhor Salas  |  Owner Panel",
     emoji("info") + " **Painel global exclusivo do proprietário.**\n\n" +
@@ -61,6 +63,10 @@ function createOwnerPanel(settings = {}) {
       createButtonRow(
         createButton("zsowner:price", "Definir preço", ButtonStyle.Primary, "valor"),
         createButton("zsowner:pix", "Configurar Pix", ButtonStyle.Secondary, "pix")
+      ),
+      createButtonRow(
+        createButton("zsowner:guild", "Servidor de recompensa", ButtonStyle.Secondary, "users"),
+        createButton("zsowner:role", "Cargo de recompensa", ButtonStyle.Secondary, "reward")
       ),
       createButtonRow(
         createButton("zsowner:purchases", "Compras pendentes", ButtonStyle.Secondary, "users"),
