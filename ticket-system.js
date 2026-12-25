@@ -107,7 +107,8 @@ async function openTicket(i, topicIndex) {
     new ButtonBuilder().setCustomId("zs:ticket:close").setLabel("Encerrar ticket").setStyle(ButtonStyle.Danger)
   );
   const mentions=(t.staffRoles||[]).map(id=>"<@&"+id+">").join(" ");
-  await channel.send({content:mentions||"Equipe de atendimento",flags:MessageFlags.IsComponentsV2,components:[panel,controls],allowedMentions:{roles:t.staffRoles||[],users:[i.user.id]}});
+  panel.addTextDisplayComponents(new TextDisplayBuilder().setContent((mentions||"Equipe de atendimento")+"\nTicket aberto por "+i.user+"."));
+  await channel.send({flags:MessageFlags.IsComponentsV2,components:[panel,controls],allowedMentions:{roles:t.staffRoles||[],users:[i.user.id]}});
   await sendLog(i.guild,"🎫 Ticket aberto por "+i.user+" em "+channel+". Assunto: **"+topic+"**.");
   return i.reply({content:"Seu ticket foi criado: "+channel,flags:MessageFlags.Ephemeral});
 }
@@ -144,7 +145,12 @@ async function handle(i) {
     const guild=i.guild;
     if(!guild) return i.reply({content:"Use o botão no servidor.",flags:MessageFlags.Ephemeral});
     const key=guild.id+":"+i.user.id, old=pendingCodes.get(key);
-    if(old && old.expires>Date.now()) return i.reply({content:"Você já recebeu um código. Confira sua DM e use o botão para copiar.",flags:MessageFlags.Ephemeral});
+    if(old && old.expires>Date.now()) {
+      const {ModalBuilder,TextInputBuilder,TextInputStyle}=require("discord.js");
+      const modal=new ModalBuilder().setCustomId("zs:verify-submit").setTitle("Confirmar verificação");
+      modal.addComponents(row(new TextInputBuilder().setCustomId("code").setLabel("Código recebido na DM").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(6)));
+      return i.showModal(modal);
+    }
     const code=String(Math.floor(100000+Math.random()*900000));
     pendingCodes.set(key,{code,expires:Date.now()+10*60*1000});
     const dm=new ContainerBuilder();
