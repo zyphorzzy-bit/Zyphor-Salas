@@ -213,7 +213,7 @@ async function publishConfiguredPanel(guild,type) {
   const settings=type==="tickets"?d.systems.tickets:d.systems.verification;
   const idKey=type==="tickets"?"panelChannelId":"channelId";
   const configuredId=String(settings[idKey]||"").trim();
-  if(!configuredId) throw new Error("Nenhum canal foi salvo. Entre em /config → Verificação → Canal de verificação e selecione o canal antes de publicar.");
+  if(!configuredId) throw new Error(type==="verification" ? "O canal de verificação não está gravado nas configurações deste servidor. Volte em /config → Verificação → Canal de verificação, selecione o canal e aguarde a confirmação de salvamento." : "O canal do painel de tickets não está gravado nas configurações deste servidor. Volte em /config → Tickets → Canal do painel e selecione o canal novamente.");
   const channel=await guild.channels.fetch(configuredId).catch(()=>null);
   if(!channel||channel.guildId!==guild.id||!channel.isTextBased()||!channel.isSendable()) {
     throw new Error("O canal salvo não existe mais ou o Gojo não pode enviar mensagens nele. Selecione novamente o canal em /config.");
