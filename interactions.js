@@ -130,14 +130,14 @@ async function handleButton(interaction) {
   if (action === "tickets") {
     const menu = settingsMenu("tickets-choice", "O que deseja configurar?", [
       {label:"Categoria",value:"category"},{label:"Canal do painel",value:"panel"},
-      {label:"Equipe de atendimento",value:"staff"},{label:"Modo de abertura",value:"mode"}
+      {label:"Equipe de atendimento",value:"staff"},{label:"Modo de abertura",value:"mode"},{label:"Publicar painel de tickets",value:"publish"}
     ]);
     await interaction.reply({content:"**Tickets** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
   }
   if (action === "verification") {
     const menu = settingsMenu("verification-choice", "O que deseja configurar?", [
-      {label:"Canal de verificação",value:"channel"},{label:"Cargo de verificado",value:"role"}
+      {label:"Canal de verificação",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Publicar painel",value:"publish"}
     ]);
     await interaction.reply({content:"**Verificação** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
@@ -295,6 +295,15 @@ async function handleInteraction(interaction) {
           await interaction.reply({content:"Selecione a configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
           return true;
         }
+        if (key === "tickets-choice" && value === "publish") {
+          try {
+            const channel = await ticketSystem.publishConfiguredPanel(interaction.guild, "tickets");
+            await interaction.reply({content:"Painel de tickets publicado em " + channel + ".",flags:MessageFlags.Ephemeral});
+          } catch (error) {
+            await interaction.reply({content:error.message,flags:MessageFlags.Ephemeral});
+          }
+          return true;
+        }
         if (key === "tickets-choice") {
           const menu = value === "category"
             ? channelMenu("tickets-category", "Selecione a categoria", [ChannelType.GuildCategory])
@@ -304,6 +313,15 @@ async function handleInteraction(interaction) {
                 ? roleMenu("tickets-staff", "Selecione os cargos de atendimento", 2)
                 : settingsMenu("tickets-mode", "Escolha o modo de abertura", [{label:"Botões",value:"button"},{label:"Menu de seleção",value:"select"}]);
           await interaction.reply({content:"Selecione a opção:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+          return true;
+        }
+        if (key === "verification-choice" && value === "publish") {
+          try {
+            const channel = await ticketSystem.publishConfiguredPanel(interaction.guild, "verification");
+            await interaction.reply({content:"Painel de verificação publicado em " + channel + ".",flags:MessageFlags.Ephemeral});
+          } catch (error) {
+            await interaction.reply({content:error.message,flags:MessageFlags.Ephemeral});
+          }
           return true;
         }
         if (key === "verification-choice") {
