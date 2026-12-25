@@ -137,7 +137,7 @@ async function handleButton(interaction) {
   }
   if (action === "verification") {
     const menu = settingsMenu("verification-choice", "O que deseja configurar?", [
-      {label:"Canal de verificação",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Publicar painel",value:"publish"}
+      {label:"Canal de verificação",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Foto/banner do painel",value:"image"},{label:"Publicar painel",value:"publish"}
     ]);
     await interaction.reply({content:"**Verificação** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
@@ -368,6 +368,14 @@ async function handleInteraction(interaction) {
           }
           return true;
         }
+        if (key === "verification-choice" && value === "image") {
+          const current=storage.getGuild(interaction.guild.id).systems.verification || {};
+          const modal=new ModalBuilder().setCustomId("zyphor:set:verification-image").setTitle("Foto/banner da verificação");
+          const field=new TextInputBuilder().setCustomId("image").setLabel("URL HTTPS da imagem (vazio remove)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500);
+          if(current.image) field.setValue(current.image);
+          modal.addComponents(new ActionRowBuilder().addComponents(field));
+          await interaction.showModal(modal); return true;
+        }
         if (key === "verification-choice" && value === "appearance") {
           const current=storage.getGuild(interaction.guild.id).systems.verification || {};
           const modal=new ModalBuilder().setCustomId("zyphor:set:verification-appearance").setTitle("Painel de verificação");
@@ -405,6 +413,12 @@ async function handleInteraction(interaction) {
         await storage.updateGuild(interaction.guild.id,d=>{d.systems.tickets.title=title;d.systems.tickets.description=description;d.systems.tickets.image=image;return d;});
         await interaction.reply({content:"Aparência do painel de tickets salva.",flags:MessageFlags.Ephemeral});
         return true;
+      }
+      if (interaction.isModalSubmit() && key === "verification-image") {
+        const image=interaction.fields.getTextInputValue("image").trim();
+        if(image && !/^https:\/\//i.test(image)) { await interaction.reply({content:"A imagem precisa usar uma URL HTTPS.",flags:MessageFlags.Ephemeral}); return true; }
+        await storage.updateGuild(interaction.guild.id,d=>{d.systems.verification ||= {};d.systems.verification.image=image;return d;});
+        await interaction.reply({content:"Foto/banner do painel salvo. Publique o painel novamente para aplicar.",flags:MessageFlags.Ephemeral}); return true;
       }
       if (interaction.isModalSubmit() && key === "verification-appearance") {
         const title=interaction.fields.getTextInputValue("title").trim(), description=interaction.fields.getTextInputValue("description").trim();
