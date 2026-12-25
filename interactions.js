@@ -130,14 +130,14 @@ async function handleButton(interaction) {
   if (action === "tickets") {
     const menu = settingsMenu("tickets-choice", "O que deseja configurar?", [
       {label:"Categoria",value:"category"},{label:"Canal do painel",value:"panel"},
-      {label:"Equipe de atendimento",value:"staff"},{label:"Modo de abertura",value:"mode"},{label:"Aparência do painel",value:"appearance"},{label:"Adicionar assunto",value:"topic-add"},{label:"Remover assunto",value:"topic-remove"},{label:"Publicar painel de tickets",value:"publish"}
+      {label:"Equipe de atendimento",value:"staff"},{label:"Modo de abertura",value:"mode"},{label:"Aparência do painel",value:"appearance"},{label:"Adicionar assunto + emoji",value:"topic-add"},{label:"Editar emoji dos assuntos",value:"topic-emoji"},{label:"Remover assunto",value:"topic-remove"},{label:"Publicar painel de tickets",value:"publish"}
     ]);
     await interaction.reply({content:"**Tickets** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
   }
   if (action === "verification") {
     const menu = settingsMenu("verification-choice", "O que deseja configurar?", [
-      {label:"Canal de verificação",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Publicar painel",value:"publish"}
+      {label:"Canal de verificação",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Publicar painel",value:"publish"}
     ]);
     await interaction.reply({content:"**Verificação** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
@@ -319,9 +319,24 @@ async function handleInteraction(interaction) {
         }
         if (key === "tickets-choice" && value === "topic-add") {
           const modal = new ModalBuilder().setCustomId("zyphor:set:tickets-topic-add").setTitle("Adicionar assunto");
-          modal.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("topic").setLabel("Nome do assunto").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80)));
+          modal.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("topic").setLabel("Nome do assunto").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80)),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("emoji").setLabel("Emoji (Unicode ou <:nome:id>)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(100)));
           await interaction.showModal(modal);
           return true;
+        }
+        if (key === "tickets-choice" && value === "topic-emoji") {
+          const topics = storage.getGuild(interaction.guild.id).systems.tickets.topics || [];
+          if (!topics.length) { await interaction.reply({content:"Cadastre um assunto primeiro.",flags:MessageFlags.Ephemeral}); return true; }
+          const menu = settingsMenu("tickets-topic-emoji", "Escolha o assunto", topics.slice(0,25).map((topic,index)=>({label:String(topic).slice(0,100),value:String(index)})));
+          await interaction.reply({content:"Selecione o assunto cujo emoji deseja editar:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+          return true;
+        }
+        if (key === "tickets-topic-emoji") {
+          const index=Number(value), current=storage.getGuild(interaction.guild.id).systems.tickets.topicEmojis?.[index] || "";
+          const modal=new ModalBuilder().setCustomId("zyphor:set:tickets-topic-emoji-submit:"+index).setTitle("Emoji do assunto");
+          const field=new TextInputBuilder().setCustomId("emoji").setLabel("Emoji (Unicode ou <:nome:id>)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(100);
+          if(current) field.setValue(current);
+          modal.addComponents(new ActionRowBuilder().addComponents(field));
+          await interaction.showModal(modal); return true;
         }
         if (key === "tickets-choice" && value === "topic-remove") {
           const topics = storage.getGuild(interaction.guild.id).systems.tickets.topics || [];
@@ -353,6 +368,19 @@ async function handleInteraction(interaction) {
           }
           return true;
         }
+        if (key === "verification-choice" && value === "appearance") {
+          const current=storage.getGuild(interaction.guild.id).systems.verification || {};
+          const modal=new ModalBuilder().setCustomId("zyphor:set:verification-appearance").setTitle("Painel de verificação");
+          const fields=[
+            new TextInputBuilder().setCustomId("title").setLabel("Título").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100).setValue(current.title||"Verificação do servidor"),
+            new TextInputBuilder().setCustomId("description").setLabel("Descrição do painel").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1000).setValue(current.description||"Clique no botão abaixo para receber seu código privado."),
+            new TextInputBuilder().setCustomId("buttonLabel").setLabel("Nome do botão").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80).setValue(current.buttonLabel||"Verificar conta"),
+            new TextInputBuilder().setCustomId("buttonEmoji").setLabel("Emoji do botão (opcional)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(100),
+            new TextInputBuilder().setCustomId("buttonStyle").setLabel("Cor: Primary, Secondary, Success ou Danger").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(10).setValue(current.buttonStyle||"Success")
+          ];
+          modal.addComponents(...fields.map(field=>new ActionRowBuilder().addComponents(field)));
+          await interaction.showModal(modal); return true;
+        }
         if (key === "verification-choice") {
           const menu = value === "channel"
             ? channelMenu("verification-channel", "Selecione o canal de verificação", [ChannelType.GuildText])
@@ -378,11 +406,24 @@ async function handleInteraction(interaction) {
         await interaction.reply({content:"Aparência do painel de tickets salva.",flags:MessageFlags.Ephemeral});
         return true;
       }
+      if (interaction.isModalSubmit() && key === "verification-appearance") {
+        const title=interaction.fields.getTextInputValue("title").trim(), description=interaction.fields.getTextInputValue("description").trim();
+        const buttonLabel=interaction.fields.getTextInputValue("buttonLabel").trim(), buttonEmoji=interaction.fields.getTextInputValue("buttonEmoji").trim();
+        const buttonStyle=interaction.fields.getTextInputValue("buttonStyle").trim();
+        if(!["Primary","Secondary","Success","Danger"].includes(buttonStyle)) { await interaction.reply({content:"Cor inválida. Use Primary, Secondary, Success ou Danger.",flags:MessageFlags.Ephemeral}); return true; }
+        await storage.updateGuild(interaction.guild.id,d=>{d.systems.verification ||= {};Object.assign(d.systems.verification,{title,description,buttonLabel,buttonEmoji,buttonStyle});return d;});
+        await interaction.reply({content:"Painel e botão de verificação atualizados. Publique o painel novamente para aplicar no canal.",flags:MessageFlags.Ephemeral}); return true;
+      }
+      if (interaction.isModalSubmit() && key.startsWith("tickets-topic-emoji-submit:")) {
+        const index=Number(key.split(":").pop()), emoji=interaction.fields.getTextInputValue("emoji").trim();
+        await storage.updateGuild(interaction.guild.id,d=>{d.systems.tickets.topicEmojis ||= [];d.systems.tickets.topicEmojis[index]=emoji;return d;});
+        await interaction.reply({content:"Emoji do assunto salvo. Publique o painel novamente para atualizar os botões/menu.",flags:MessageFlags.Ephemeral}); return true;
+      }
       if (interaction.isModalSubmit() && key === "tickets-topic-add") {
-        const topic=interaction.fields.getTextInputValue("topic").trim();
+        const topic=interaction.fields.getTextInputValue("topic").trim(), emoji=interaction.fields.getTextInputValue("emoji").trim();
         await storage.updateGuild(interaction.guild.id,d=>{
-          d.systems.tickets.topics ||= [];
-          if(d.systems.tickets.topics.length<25 && !d.systems.tickets.topics.some(x=>x.toLowerCase()===topic.toLowerCase())) d.systems.tickets.topics.push(topic);
+          d.systems.tickets.topics ||= []; d.systems.tickets.topicEmojis ||= [];
+          if(d.systems.tickets.topics.length<25 && !d.systems.tickets.topics.some(x=>x.toLowerCase()===topic.toLowerCase())) { d.systems.tickets.topics.push(topic); d.systems.tickets.topicEmojis.push(emoji); }
           return d;
         });
         await interaction.reply({content:"Assunto adicionado (limite de 25 opções).",flags:MessageFlags.Ephemeral});
@@ -390,7 +431,7 @@ async function handleInteraction(interaction) {
       }
       if (interaction.isStringSelectMenu() && key === "tickets-topic-remove") {
         const index=Number(value);
-        await storage.updateGuild(interaction.guild.id,d=>{if(Number.isInteger(index)&&index>=0&&index<d.systems.tickets.topics.length)d.systems.tickets.topics.splice(index,1);return d;});
+        await storage.updateGuild(interaction.guild.id,d=>{if(Number.isInteger(index)&&index>=0&&index<d.systems.tickets.topics.length)d.systems.tickets.topics.splice(index,1);d.systems.tickets.topicEmojis?.splice(index,1);return d;});
         await interaction.update({content:"Assunto removido.",components:[]});
         return true;
       }
