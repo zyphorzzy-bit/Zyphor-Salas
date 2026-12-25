@@ -37,6 +37,24 @@ function channelMenu(id, placeholder, types) {
   return new ChannelSelectMenuBuilder().setCustomId("zyphor:set:" + id)
     .setPlaceholder(placeholder).setChannelTypes(...types).setMinValues(1).setMaxValues(1);
 }
+function channelOptionsMenu(guild, id, placeholder, types) {
+  const allowed = new Set(types);
+  const channels = [...guild.channels.cache.values()]
+    .filter(channel => allowed.has(channel.type))
+    .sort((a, b) => (a.rawPosition || 0) - (b.rawPosition || 0) || a.name.localeCompare(b.name))
+    .slice(0, 25);
+  if (!channels.length) return null;
+  return new StringSelectMenuBuilder()
+    .setCustomId("zyphor:set:" + id)
+    .setPlaceholder(placeholder)
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(channels.map(channel => ({
+      label: ("#" + channel.name).slice(0, 100),
+      value: channel.id,
+      description: channel.parent ? ("Categoria: " + channel.parent.name).slice(0, 100) : "Canal deste servidor"
+    })));
+}
 function roleMenu(id, placeholder, max = 10) {
   return new RoleSelectMenuBuilder().setCustomId("zyphor:set:" + id)
     .setPlaceholder(placeholder).setMinValues(0).setMaxValues(max);
@@ -298,6 +316,31 @@ async function handleInteraction(interaction) {
       const key = interaction.customId.slice("zyphor:set:".length);
       const value = interaction.values?.[0];
       if (interaction.isStringSelectMenu()) {
+        if (key === "verification-channel" || key === "tickets-panel") {
+          const selectedId = value;
+          const selectedChannel = interaction.guild.channels.cache.get(selectedId);
+          const validTypes = [ChannelType.GuildText, ChannelType.GuildAnnouncement];
+          if (!selectedChannel || !validTypes.includes(selectedChannel.type)) {
+            await interaction.reply({content:"Esse canal não está disponível. Abra a seleção novamente e escolha um canal de texto.",flags:MessageFlags.Ephemeral});
+            return true;
+          }
+          await storage.updateGuild(interaction.guild.id, d => {
+            d.systems ||= {};
+            if (key === "verification-channel") {
+              d.systems.verification ||= {};
+              d.systems.verification.channelId = selectedId;
+            } else {
+              d.systems.tickets ||= {};
+              d.systems.tickets.panelChannelId = selectedId;
+            }
+            return d;
+          });
+          await interaction.update({
+            content: (key === "verification-channel" ? "Canal de verificação salvo: " : "Canal do painel de tickets salvo: ") + selectedChannel.toString() + ". Agora use **Publicar painel** para enviar nesse canal.",
+            components: []
+          });
+          return true;
+        }
         if (key === "rooms-choice") {
           const menu = value === "channel"
             ? channelMenu("rooms-channel", "Selecione o canal de salas", [ChannelType.GuildText, ChannelType.GuildAnnouncement])
@@ -362,7 +405,7 @@ async function handleInteraction(interaction) {
           const menu = value === "category"
             ? channelMenu("tickets-category", "Selecione a categoria", [ChannelType.GuildCategory])
             : value === "panel"
-              ? channelMenu("tickets-panel", "Selecione o canal do painel", [ChannelType.GuildText])
+              ? channelOptionsMenu(interaction.guild, "tickets-panel", "Escolha onde publicar os tickets", [ChannelType.GuildText, ChannelType.GuildAnnouncement])
               : value === "staff"
                 ? roleMenu("tickets-staff", "Selecione os cargos de atendimento", 2)
                 : settingsMenu("tickets-mode", "Escolha o modo de abertura", [{label:"Botões",value:"button"},{label:"Menu de seleção",value:"select"}]);
@@ -427,7 +470,11 @@ async function handleInteraction(interaction) {
           if (value === "channel") {
             const currentId = storage.getGuild(interaction.guild.id).systems?.verification?.channelId;
             const currentChannel = currentId ? interaction.guild.channels.cache.get(currentId) : null;
-            const menu = channelMenu("verification-channel", "Toque aqui e escolha o canal", [ChannelType.GuildText, ChannelType.GuildAnnouncement]);
+            const menu = channelOptionsMenu(interaction.guild, "verification-channel", "Escolha onde publicar a verificação", [ChannelType.GuildText, ChannelType.GuildAnnouncement]);
+            if (!menu) {
+              await interaction.reply({content:"Não encontrei canais de texto disponíveis neste servidor.",flags:MessageFlags.Ephemeral});
+              return true;
+            }
             await interaction.reply({
               content: "**Canal do painel de verificação**\nEscolha abaixo o canal onde o Gojo deve publicar o painel.\nCanal atual: " + (currentChannel ? currentChannel.toString() : "Nenhum canal configurado."),
               components:[new ActionRowBuilder().addComponents(menu)],
