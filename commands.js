@@ -2,6 +2,7 @@
 const {SlashCommandBuilder,MessageFlags,ActionRowBuilder,StringSelectMenuBuilder}=require("discord.js");
 const config=require("./config");
 const panels=require("./panels");
+const storage=require("./storage");
 const OWNER_ID="1533306874513068093";
 const configCommand=new SlashCommandBuilder().setName("config").setDescription("Central global de configuração do ZYPhor Salas");
 const createCommand=new SlashCommandBuilder().setName("criar").setDescription("Escolher um modo e registrar uma sala");
@@ -57,7 +58,7 @@ async function executePrefix(message){
    const response=await fetch(config.api.baseUrl.replace(/\/+$/,"")+"/v1/store",{headers:{Authorization:"Bearer "+config.api.key},signal:AbortSignal.timeout(10000)});
    const payload=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(payload.message||"Falha ao carregar a loja.");
-   await message.reply({...panels.createOwnerPanel(payload.store||{}),flags:MessageFlags.IsComponentsV2});
+   await message.reply({...panels.createOwnerPanel({...storage.getGlobal(),...(payload.store||{})}),flags:MessageFlags.IsComponentsV2});
   }catch(error){await message.reply("Não consegui abrir o Owner Panel: "+String(error.message).slice(0,200));}
   return true;
  }
