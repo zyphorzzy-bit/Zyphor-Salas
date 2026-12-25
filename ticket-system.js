@@ -104,6 +104,7 @@ async function startVerification(i) {
 }
 async function openTicket(i, topicIndex) {
   const t=getConfig(i.guildId).systems.tickets;
+  if(t.enabled===false) return i.reply({content:"O sistema de tickets está desativado neste servidor.",flags:MessageFlags.Ephemeral});
   const topic=t.topics[topicIndex];
   if(!topic || !t.categoryId) return i.reply({content:"O sistema de tickets ainda não está configurado. Configure a categoria primeiro.",flags:MessageFlags.Ephemeral});
   const existing=i.guild.channels.cache.find(c=>c.type===ChannelType.GuildText && String(c.topic||"").startsWith("zyphor-ticket:"+i.user.id+":"));
