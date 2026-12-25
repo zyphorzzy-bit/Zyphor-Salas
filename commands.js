@@ -1,6 +1,6 @@
 "use strict";
 
-const { SlashCommandBuilder, ChannelType, PermissionFlagsBits, MessageFlags } = require("discord.js");
+const { SlashCommandBuilder, MessageFlags } = require("discord.js");
 const config = require("./config");
 const storage = require("./storage");
 const utils = require("./utils");
@@ -8,19 +8,14 @@ const panels = require("./panels");
 
 const configCommand = new SlashCommandBuilder()
   .setName("config")
-  .setDescription("Abrir o painel de configuração do ZYPhor Salas")
-  .addChannelOption(option => option.setName("canal").setDescription("Canal onde o painel será publicado").addChannelTypes(ChannelType.GuildText).setRequired(false));
+  .setDescription("Abrir a configuração privada do ZYPhor Salas");
 
 async function executeConfig(interaction) {
+  if (interaction.user.id !== ticketSystem.OWNER_ID) {
+    return interaction.reply({ content: "Somente o proprietário autorizado pode configurar o ZYPhor Salas.", flags: MessageFlags.Ephemeral });
+  }
   if (!interaction.guild) return interaction.reply({ content: "Use este comando dentro de um servidor.", flags: MessageFlags.Ephemeral });
-  const data = storage.getGuild(interaction.guild.id);
-  if (!utils.canManageConfig(interaction.guild, interaction.member, data)) return interaction.reply({ content: "Você não tem permissão para configurar o ZYPhor Salas.", flags: MessageFlags.Ephemeral });
-  const channel = interaction.options.getChannel("canal") || interaction.channel;
-  if (!channel || !channel.isTextBased()) return interaction.reply({ content: "Escolha um canal de texto válido.", flags: MessageFlags.Ephemeral });
-  const botMember = interaction.guild.members.me;
-  if (!botMember || !channel.permissionsFor(botMember)?.has(PermissionFlagsBits.SendMessages)) return interaction.reply({ content: "Não tenho permissão para enviar mensagens nesse canal.", flags: MessageFlags.Ephemeral });
-  await channel.send(panels.createHomePanel());
-  return interaction.reply({ content: "Painel do ZYPhor Salas publicado em " + channel + ".", flags: MessageFlags.Ephemeral });
+  return interaction.reply(ticketSystem.adminPanel());
 }
 
 async function executePrefix(message) {
