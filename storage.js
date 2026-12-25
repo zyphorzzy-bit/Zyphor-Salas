@@ -29,7 +29,7 @@ function defaultGuildData(guildId) {
     guildId: guildId,
     settings: { prefix: "!", language: "pt-BR" },
     permissions: { configManagers: [], staffRoles: [], supportRoles: [] },
-    systems: { rooms: { enabled: true, panelChannel: null, adminRoles: [], roomCounter: 0 }, logs: { channelId: null }, tickets: { categoryId: null, panelChannelId: null, staffRoles: [], mode: "button", title: "Central de atendimento", description: "Escolha um assunto para abrir seu ticket.", image: "", topics: ["Suporte", "Dúvidas"], topicEmojis: ["",""] }, verification: { channelId: null, roleId: null, title: "Verificação do servidor", description: "Clique no botão abaixo para receber seu código privado.", buttonLabel: "Verificar conta", buttonEmoji: "", buttonStyle: "Success", image: "" }, profile: { nick: "", bio: "", avatarUrl: "", bannerUrl: "" } }
+    systems: { rooms: { enabled: true, panelChannel: null, adminRoles: [], roomCounter: 0 }, logs: { channelId: null }, tickets: { enabled: true, categoryId: null, panelChannelId: null, staffRoles: [], mode: "button", title: "Central de atendimento", description: "Escolha um assunto para abrir seu ticket.", image: "", topics: ["Suporte", "Dúvidas"], topicEmojis: ["",""] }, verification: { enabled: true, channelId: null, roleId: null, title: "Verificação do servidor", description: "Clique no botão abaixo para receber seu código privado.", buttonLabel: "Verificar conta", buttonEmoji: "", buttonStyle: "Success", image: "" }, profile: { nick: "", bio: "", avatarUrl: "", bannerUrl: "" } }
   };
 }
 
