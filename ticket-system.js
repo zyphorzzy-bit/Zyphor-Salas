@@ -58,7 +58,7 @@ function verifyPanel(v) {
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
     "# "+(v.title||"Verificação do servidor")+"\n"+
     (v.description||"Clique abaixo para abrir sua solicitação privada de verificação.")+
-    "\n\n**Etapas**\n・Abra seu ticket privado.\n・Responda às orientações da equipe.\n・Aguarde a análise para receber o cargo."
+    "\n\n**Etapas**\n・Receba seu código por mensagem privada.\n・Use os botões da DM para copiar e inserir o código.\n・Após validar o código, o cargo de verificado será concedido."
   ));
   if(v.image) container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(v.image)));
   const btn=setEmoji(new ButtonBuilder().setCustomId("zs:verify").setLabel((v.buttonLabel||"Iniciar verificação").slice(0,80)).setStyle(buttonStyle(v.buttonStyle)),v.buttonEmoji);
