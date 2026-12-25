@@ -58,7 +58,7 @@ function createOwnerPanel(settings = {}) {
     emoji("rank") + " ZYPhor Salas  |  Owner Panel",
     emoji("info") + " **Painel global exclusivo do proprietário.**\n\n" +
     emoji("valor") + " **Preço por sala:** " + (price > 0 ? "R$ " + price.toFixed(2).replace(".", ",") : "Não definido") + "\n" +
-    emoji("pix") + " **Pix:** " + (pixConfigured ? "Configurado" : "Não configurado") + "\n" + emoji("users") + " **Recebedor:** " + String(receiver).slice(0, 80) + "\n\n" + emoji("aviso") + " As compras ficam pendentes até a conferência do pagamento pelo proprietário.",
+    emoji("pix") + " **Pix legado:** " + (pixConfigured ? "Configurado" : "Não configurado") + "\n" + emoji("info") + " **A4therPay API:** " + (settings.a4therPayApiConfigured ? "Credencial presente" : "Credencial pendente") + "\n" + emoji("info") + " **A4therPay Webhook:** " + (settings.a4therPayWebhookConfigured ? "Segredo presente" : "Segredo pendente") + "\n" + emoji("users") + " **Recebedor legado:** " + String(receiver).slice(0, 80) + "\n\n" + emoji("aviso") + " Status das credenciais apenas; cobranças e entrega automáticas ainda não foram ativadas.",
     [
       createButtonRow(
         createButton("zsowner:price", "Definir preço", ButtonStyle.Primary, "valor"),
