@@ -370,18 +370,25 @@ async function handleInteraction(interaction) {
           return true;
         }
         if (key === "profile-choice") {
-          const modal = new ModalBuilder().setCustomId("zyphor:set:profile-submit").setTitle("Perfil do Gojo neste servidor");
           const current = storage.getGuild(interaction.guild.id).systems.profile || {};
-          const fields = [
-            new TextInputBuilder().setCustomId("nick").setLabel("Nome no servidor (até 32 caracteres)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(32),
-            new TextInputBuilder().setCustomId("bio").setLabel("Bio do servidor (até 190 caracteres)").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(190),
-            new TextInputBuilder().setCustomId("avatar").setLabel("URL HTTPS do avatar (opcional)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500),
-            new TextInputBuilder().setCustomId("banner").setLabel("URL HTTPS do banner (opcional)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500)
-          ];
-          if (current.nick) fields[0].setValue(current.nick);
-          if (current.bio) fields[1].setValue(current.bio);
-          if (current.avatarUrl) fields[2].setValue(current.avatarUrl);
-          if (current.bannerUrl) fields[3].setValue(current.bannerUrl);
+          const selected = value === "all" ? ["nick","bio","avatar","banner"] : [value];
+          const definitions = {
+            nick: ["nick","Nome no servidor (até 32 caracteres)",TextInputStyle.Short,32,current.nick],
+            bio: ["bio","Bio do servidor (até 190 caracteres)",TextInputStyle.Paragraph,190,current.bio],
+            avatar: ["avatar","URL HTTPS do avatar (opcional)",TextInputStyle.Short,500,current.avatarUrl],
+            banner: ["banner","URL HTTPS do banner (opcional)",TextInputStyle.Short,500,current.bannerUrl]
+          };
+          const fields = selected.filter(key=>definitions[key]).map(key=>{
+            const [id,label,style,maxLength,existing]=definitions[key];
+            const field=new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(false).setMaxLength(maxLength);
+            if(existing) field.setValue(existing);
+            return field;
+          });
+          if(!fields.length) {
+            await interaction.reply({content:"Escolha uma opção válida de perfil.",flags:MessageFlags.Ephemeral});
+            return true;
+          }
+          const modal = new ModalBuilder().setCustomId("zyphor:set:profile-submit").setTitle("Editar perfil do Gojo");
           modal.addComponents(...fields.map(field => new ActionRowBuilder().addComponents(field)));
           await interaction.showModal(modal);
           return true;
