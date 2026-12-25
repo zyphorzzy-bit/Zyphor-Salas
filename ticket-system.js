@@ -18,6 +18,15 @@ function getConfig(guildId) {
   return data;
 }
 function row(...components) { return new ActionRowBuilder().addComponents(...components); }
+async function sendLog(guild, content) {
+  try {
+    const channelId = getConfig(guild.id).systems.logs?.channelId;
+    const channel = channelId ? guild.channels.cache.get(channelId) : null;
+    if (channel && channel.isTextBased() && channel.isSendable()) await channel.send({content});
+  } catch (error) {
+    console.error("[ZYPhor Salas] Falha ao registrar evento:", error);
+  }
+}
 function adminPanel() {
   const menu = new StringSelectMenuBuilder().setCustomId("zs:setup").setPlaceholder("Escolha o que deseja configurar").addOptions(
     {label:"Categoria dos tickets",value:"category",description:"Onde os canais serão criados"},
@@ -97,6 +106,7 @@ async function handle(i) {
     if(!role) return i.reply({content:"O cargo de verificado ainda não foi configurado.",flags:MessageFlags.Ephemeral});
     const member=await i.guild.members.fetch(i.user.id);
     await member.roles.add(role,"Verificação concluída");
+    await sendLog(i.guild, "✅ " + i.user + " concluiu a verificação e recebeu o cargo **" + role.name + "**.");
     pendingCodes.delete(key);
     return i.reply({content:"Verificação concluída! Cargo "+role+" concedido.",flags:MessageFlags.Ephemeral});
   }
@@ -182,6 +192,7 @@ async function handlePrefix(message) {
     return true;
   }
   await channel.send("Ticket encerrado por "+message.author+". Este canal será removido em 5 segundos.");
+  await sendLog(message.guild, "🔒 Ticket encerrado por " + message.author + " em " + channel + ".");
   setTimeout(()=>channel.delete("Ticket encerrado pela equipe").catch(()=>{}),5000);
   await message.delete().catch(()=>{});
   return true;
