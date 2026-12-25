@@ -138,7 +138,7 @@ async function handle(i) {
   if(id.startsWith("zs:copycode:")) {
     const guildId=id.split(":")[2], entry=pendingCodes.get(guildId+":"+i.user.id);
     if(!entry||entry.expires<Date.now()) return i.reply({content:"Código expirado. Volte ao servidor e solicite outro.",flags:MessageFlags.Ephemeral});
-    return i.reply({content:"Seu código de verificação:\n```"+entry.code+"```\nToque e segure o bloco para copiar."});
+    return i.reply({content:"Código de verificação: `"+entry.code+"`\nToque e segure o código para copiar.",flags:MessageFlags.Ephemeral});
   }
   if(!i.guild && id!=="zs:verify") return false;
   if(id==="zs:verify") {
@@ -154,7 +154,7 @@ async function handle(i) {
     const code=String(Math.floor(100000+Math.random()*900000));
     pendingCodes.set(key,{code,expires:Date.now()+10*60*1000});
     const dm=new ContainerBuilder();
-    dm.addTextDisplayComponents(new TextDisplayBuilder().setContent("# Código de verificação\nServidor: **"+guild.name+"**\n\nCopie o código abaixo:\n```"+code+"```\nEle expira em 10 minutos. Não compartilhe com ninguém."));
+    dm.addTextDisplayComponents(new TextDisplayBuilder().setContent("# Código de verificação\nServidor: **"+guild.name+"**\n\n**Seu código:** `"+code+"`\nToque e segure o código para copiar.\nEle expira em 10 minutos. Não compartilhe com ninguém."));
     try {
       await i.user.send({flags:MessageFlags.IsComponentsV2,components:[dm,row(new ButtonBuilder().setCustomId("zs:copycode:"+guild.id).setLabel("Copiar código").setStyle(ButtonStyle.Primary))]});
     } catch {
@@ -200,30 +200,16 @@ async function handlePrefix(message) {
   await message.delete().catch(()=>{});
   return true;
 }
-async function publishConfiguredPanel(guild,type,fallbackChannel=null) {
+async function publishConfiguredPanel(guild,type) {
   if(type!=="tickets"&&type!=="verification") throw new Error("Tipo de painel inválido.");
   const d=getConfig(guild.id);
   const settings=type==="tickets"?d.systems.tickets:d.systems.verification;
   const idKey=type==="tickets"?"panelChannelId":"channelId";
-  const configuredId=settings[idKey];
-  let channel=configuredId?guild.channels.cache.get(configuredId):null;
-  if(configuredId&&!channel) channel=await guild.channels.fetch(configuredId).catch(()=>null);
-  const canPublish=c=>Boolean(c&&c.guildId===guild.id&&c.isTextBased()&&c.isSendable());
-  if(!canPublish(channel)) {
-    const fallback=fallbackChannel&&fallbackChannel.guildId===guild.id&&canPublish(fallbackChannel)?fallbackChannel:null;
-    if(!fallback) {
-      throw new Error(configuredId
-        ?"O canal salvo não é um canal de texto publicável ou o Gojo não tem permissão para enviar mensagens nele. Selecione outro canal em /config ou publique novamente a partir de um canal de texto onde o Gojo possa enviar mensagens."
-        :"Selecione um canal de texto em /config ou use Publicar painel dentro de um canal onde o Gojo possa enviar mensagens.");
-    }
-    channel=fallback;
-    await storage.updateGuild(guild.id,current=>{
-      current.systems ||= {};
-      current.systems.tickets ||= {};
-      current.systems.verification ||= {};
-      current.systems[type][idKey]=channel.id;
-      return current;
-    });
+  const configuredId=String(settings[idKey]||"").trim();
+  if(!configuredId) throw new Error("Nenhum canal foi salvo. Entre em /config → Verificação → Canal de verificação e selecione o canal antes de publicar.");
+  const channel=await guild.channels.fetch(configuredId).catch(()=>null);
+  if(!channel||channel.guildId!==guild.id||!channel.isTextBased()||!channel.isSendable()) {
+    throw new Error("O canal salvo não existe mais ou o Gojo não pode enviar mensagens nele. Selecione novamente o canal em /config.");
   }
   await channel.send(type==="tickets"?ticketPanel(settings):verifyPanel(settings));
   return channel;
