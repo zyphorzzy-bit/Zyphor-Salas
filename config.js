@@ -1,34 +1,27 @@
-
 "use strict";
 
 module.exports = {
-  name: "ZAYRA",
-  prefix: "za.",
+  name: "ZYPhor Salas",
+  prefix: "!",
   language: "pt-BR",
-
-  // Visual padrão
   componentsV2: true,
   buttonStyle: "Secondary",
-
-  // Status roxo
+  api: {
+    baseUrl: process.env.ZYPHOR_API_URL || "",
+    key: process.env.API_KEY || ""
+  },
   status: {
     enabled: true,
     interval: 15000,
-    streamingUrl: "https://www.twitch.tv/discord",
-
     activities: [
-      "ZAYRA ♡ /config",
-      "ZAYRA ♡ a touch of magic",
-      "ZAYRA • made with love",
-      "ZAYRA ♡ your little guardian",
-      "ZAYRA • elegance in every detail",
-      "ZAYRA ♡ always by your side"
+      "ZYPhor Salas • !c <modo>",
+      "ZYPhor Salas • gerenciamento de salas",
+      "ZYPhor Salas • /config"
     ]
   },
-
-  // Arquivos de configuração
   storage: {
     directory: "./storage",
-    guilds: "./storage/servers"
+    guilds: "./storage/servers",
+    backups: "./storage/backups"
   }
 };
