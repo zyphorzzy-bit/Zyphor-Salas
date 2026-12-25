@@ -1,4 +1,3 @@
-
 "use strict";
 
 const {
@@ -11,123 +10,61 @@ const {
   MessageFlags
 } = require("discord.js");
 
-const config = require("./config");
-
-function createPanel(title, description = "") {
-  const container = new ContainerBuilder();
-
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(
-      `# ${config.emojis.zayra1} ${title}\n${description}`
-    )
-  );
-
-  return {
-    flags: MessageFlags.IsComponentsV2,
-    components: [container]
-  };
-}
-
-function addSeparator(container) {
-  container.addSeparatorComponents(
-    new SeparatorBuilder()
-  );
-
-  return container;
-}
-
-function createButton(customId, label, emoji = null) {
-  const button = new ButtonBuilder()
-    .setCustomId(customId)
-    .setLabel(label)
-    .setStyle(ButtonStyle.Secondary);
-
-  if (emoji) {
-    button.setEmoji(emoji);
-  }
-
-  return button;
+function createButton(customId, label) {
+  return new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(ButtonStyle.Secondary);
 }
 
 function createButtonRow(...buttons) {
   return new ActionRowBuilder().addComponents(buttons);
 }
 
-function createBackButton() {
-  return createButton(
-    "zayra:back",
-    "Voltar",
-    config.emojis.voltarEsquerda
-  );
-}
-
 function createHomePanel() {
   const container = new ContainerBuilder();
-
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(
-      `# ${config.emojis.zayra1} ZAYRA — Configuração\n` +
-      "Configure os sistemas do seu servidor pelos menus abaixo.\n\n" +
-      `${config.emojis.config} **Sistemas disponíveis**\n` +
-      "・Moderação\n" +
-      "・Tickets\n" +
-      "・Segurança\n" +
-      "・Instagram\n" +
-      "・Boas-vindas e despedidas\n" +
-      "・Publicações"
-    )
-  );
-
-  container.addSeparatorComponents(
-    new SeparatorBuilder()
-  );
-
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    "# ZYPhor Salas — Configuração\n" +
+    "Central de configuração do servidor.\n\n" +
+    "**Áreas disponíveis**\n" +
+    "・Salas e modos\n" +
+    "・Permissões da equipe\n" +
+    "・Canais de publicação\n" +
+    "・Registros e monitoramento"
+  ));
+  container.addSeparatorComponents(new SeparatorBuilder());
   return {
     flags: MessageFlags.IsComponentsV2,
     components: [
       container,
-      createButtonRow(
-        createButton("zayra:moderation", "Moderação", config.emojis.escudo),
-        createButton("zayra:tickets", "Tickets", config.emojis.ticket),
-        createButton("zayra:security", "Segurança", config.emojis.cadeado),
-        createButton("zayra:instagram", "Instagram", config.emojis.filme)
-      ),
-      createButtonRow(
-        createButton("zayra:welcome", "Boas-vindas", config.emojis.sino),
-        createButton("zayra:publications", "Publicações", config.emojis.digital)
-      )
+      createButtonRow(createButton("zyphor:rooms", "Salas e modos"), createButton("zyphor:permissions", "Permissões")),
+      createButtonRow(createButton("zyphor:logs", "Registros"))
     ]
   };
 }
 
 function createSimplePanel(title, description) {
   const container = new ContainerBuilder();
-
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(
-      `# ${config.emojis.zayra1} ${title}\n${description}`
-    )
-  );
-
-  container.addSeparatorComponents(
-    new SeparatorBuilder()
-  );
-
-  return {
-    flags: MessageFlags.IsComponentsV2,
-    components: [
-      container,
-      createButtonRow(createBackButton())
-    ]
-  };
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ZYPhor Salas — ${title}\n${description}`));
+  container.addSeparatorComponents(new SeparatorBuilder());
+  return { flags: MessageFlags.IsComponentsV2, components: [container, createButtonRow(createButton("zyphor:back", "Voltar"))] };
 }
 
-module.exports = {
-  createPanel,
-  addSeparator,
-  createButton,
-  createButtonRow,
-  createBackButton,
-  createHomePanel,
-  createSimplePanel
-};
+function createModePanel(mode) {
+  const settings = mode.settings && typeof mode.settings === "object" ? mode.settings : {};
+  const details = Object.keys(settings).length
+    ? Object.entries(settings).map(([key, value]) => `・**${key}:** ${typeof value === "string" ? value : JSON.stringify(value)}`).join("\n").slice(0, 2500)
+    : "Este modo ainda não possui configurações detalhadas cadastradas.";
+  const container = new ContainerBuilder();
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    `# ZYPhor Salas — Modo encontrado\n**Nome:** ${String(mode.name || "Sem nome").slice(0, 80)}\n**Identificador:** \`${String(mode.id || "").slice(0, 40)}\`\n\n**Configurações deste modo**\n${details}\n\nO comando `!c` identificou o modo cadastrado. A criação de sala dentro do Free Fire depende de uma integração de jogo autorizada; este painel não finge criar uma sala no jogo.`
+  ));
+  return { flags: MessageFlags.IsComponentsV2, components: [container] };
+}
+
+function createModeNotFoundPanel(identifier) {
+  const container = new ContainerBuilder();
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    `# ZYPhor Salas — Modo não encontrado\nNão existe um modo cadastrado com o identificador **${String(identifier).slice(0, 80)}**.\n\nConfira o nome ou ID no Dashboard e tente novamente com `!c <modo>`.`
+  ));
+  return { flags: MessageFlags.IsComponentsV2, components: [container] };
+}
+
+module.exports = { createHomePanel, createSimplePanel, createModePanel, createModeNotFoundPanel, createButton, createButtonRow };
