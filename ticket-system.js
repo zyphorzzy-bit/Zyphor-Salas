@@ -78,6 +78,7 @@ async function openTicket(i, topicIndex) {
   for(const roleId of t.staffRoles||[]) overwrites.push({id:roleId,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]});
   const channel=await i.guild.channels.create({name:("ticket-"+i.user.username).toLowerCase().replace(/[^a-z0-9-]/g,"-").slice(0,85),type:ChannelType.GuildText,parent:t.categoryId,topic:"zyphor-ticket:"+i.user.id,permissionOverwrites:overwrites,reason:"Abertura de ticket ZYPhor Salas"});
   await channel.send({content:i.user+" abriu um ticket sobre **"+topic+"**.\nEquipe: use `!a` para atender e `!f` para fechar."});
+  await sendLog(i.guild, "🎫 Ticket aberto por " + i.user + " em " + channel + ". Assunto: **" + topic + "**.");
   return i.reply({content:"Seu ticket foi criado: "+channel,flags:MessageFlags.Ephemeral});
 }
 async function handle(i) {
