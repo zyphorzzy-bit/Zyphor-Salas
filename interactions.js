@@ -22,13 +22,13 @@ const SYSTEMS = {
   logs: { title: "Registros", description: "Os canais de registros serão configurados nesta área." }
 };
 
-function roomModal(modeId) {
+function roomModal(modeId, defaultCapacity = 48) {
   const modal = new ModalBuilder()
     .setCustomId("zyphor:room:submit:" + modeId)
     .setTitle("Registrar dados da sala");
   const roomCode = new TextInputBuilder().setCustomId("roomCode").setLabel("ID/código da sala").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(40);
   const password = new TextInputBuilder().setCustomId("password").setLabel("Senha da sala").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(40);
-  const capacity = new TextInputBuilder().setCustomId("capacity").setLabel("Capacidade (2 a 100)").setStyle(TextInputStyle.Short).setRequired(true).setValue("48").setMaxLength(3);
+  const capacity = new TextInputBuilder().setCustomId("capacity").setLabel("Capacidade (2 a 100)").setStyle(TextInputStyle.Short).setRequired(true).setValue(String(defaultCapacity)).setMaxLength(3);
   modal.addComponents(
     new ActionRowBuilder().addComponents(roomCode),
     new ActionRowBuilder().addComponents(password),
@@ -47,7 +47,23 @@ async function handleButton(interaction) {
   const action = interaction.customId.slice("zyphor:".length);
   const createMatch = action.match(/^room:create:([a-z0-9_-]{2,40})$/i);
   if (createMatch) {
-    await interaction.showModal(roomModal(createMatch[1]));
+    if (!config.api.baseUrl || !config.api.key) {
+      await interaction.reply({ content: "A API não está configurada.", flags: MessageFlags.Ephemeral });
+      return true;
+    }
+    const baseUrl = config.api.baseUrl.replace(/\\/+$/, "");
+    const response = await fetch(baseUrl + "/v1/modes/" + encodeURIComponent(createMatch[1]), {
+      headers: { Authorization: "Bearer " + config.api.key },
+      signal: AbortSignal.timeout(10000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.mode) {
+      await interaction.reply({ content: String(payload.message || "Não consegui carregar as configurações deste modo.").slice(0, 300), flags: MessageFlags.Ephemeral });
+      return true;
+    }
+    const configuredCapacity = Number(payload.mode.settings?.capacity);
+    const defaultCapacity = Number.isInteger(configuredCapacity) && configuredCapacity >= 2 && configuredCapacity <= 100 ? configuredCapacity : 48;
+    await interaction.showModal(roomModal(createMatch[1], defaultCapacity));
     return true;
   }
   const roomActionMatch = action.match(/^room:(go|end):([0-9a-f-]{36})$/i);
