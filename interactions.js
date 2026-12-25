@@ -26,8 +26,8 @@ const SYSTEMS = {
   permissions: { title: "Permissões", description: "Defina os cargos gestores que podem abrir e alterar o /config neste servidor." },
   logs: { title: "Registros", description: "Escolha o canal que receberá os registros do sistema." },
   tickets: { title: "Tickets", description: "Configure a categoria, o canal do painel, a equipe e o modo de abertura dos tickets." },
-  verification: { title: "Verificação", description: "Configure o canal de verificação e o cargo concedido após a validação." },
-  profile: { title: "Perfil do Gojo", description: "Personalize nome, avatar, banner e bio do Gojo somente neste servidor." }
+  verification: { title: "Verificação por ticket", description: "Configure a categoria privada, a equipe responsável, o canal do painel e o cargo de verificado." },
+  profile: { title: "Perfil do ZYPhor Salas", description: "Personalize o perfil do bot somente neste servidor." }
 };
 
 function canConfigure(interaction) {
@@ -156,7 +156,7 @@ async function handleButton(interaction) {
   }
   if (action === "verification") {
     const menu = settingsMenu("verification-choice", "O que deseja configurar?", [
-      {label:"Canal de verificação",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Foto/banner do painel",value:"image"},{label:"Publicar painel",value:"publish"}
+      {label:"Categoria dos tickets privados",value:"category"},{label:"Equipe de verificação",value:"staff"},{label:"Canal do painel",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Foto/banner do painel",value:"image"},{label:"Publicar painel",value:"publish"}
     ]);
     await interaction.reply({content:"**Verificação** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
@@ -167,7 +167,7 @@ async function handleButton(interaction) {
       {label:"Banner do servidor",value:"banner"},{label:"Bio do servidor",value:"bio"},
       {label:"Editar perfil completo",value:"all"}
     ]);
-    await interaction.reply({content:"**Perfil do Gojo neste servidor** — as alterações não mudam o perfil global do bot:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+    await interaction.reply({content:"**Perfil do ZYPhor Salas neste servidor** — as alterações não mudam o perfil global do bot:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
   }
   const createMatch = action.match(/^room:create:([a-z0-9_-]{2,40})$/i);
@@ -440,7 +440,7 @@ async function handleInteraction(interaction) {
             await interaction.reply({content:"Escolha uma opção válida de perfil.",flags:MessageFlags.Ephemeral});
             return true;
           }
-          const modal = new ModalBuilder().setCustomId("zyphor:set:profile-submit:"+selected.join(",")).setTitle("Editar perfil do Gojo");
+          const modal = new ModalBuilder().setCustomId("zyphor:set:profile-submit:"+selected.join(",")).setTitle("Editar perfil do ZYPhor Salas");
           modal.addComponents(...fields.map(field => new ActionRowBuilder().addComponents(field)));
           await interaction.showModal(modal);
           return true;
@@ -476,6 +476,16 @@ async function handleInteraction(interaction) {
           await interaction.showModal(modal); return true;
         }
         if (key === "verification-choice") {
+          if (value === "category") {
+            const menu = channelMenu("verification-category", "Selecione a categoria dos tickets", [ChannelType.GuildCategory]);
+            await interaction.reply({content:"Selecione a categoria onde serão criados os tickets privados de verificação:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+            return true;
+          }
+          if (value === "staff") {
+            const menu = roleMenu("verification-staff", "Selecione os cargos da equipe", 5);
+            await interaction.reply({content:"Selecione os cargos autorizados a analisar, aprovar e recusar verificações:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+            return true;
+          }
           if (value === "channel") {
             const currentId = storage.getGuild(interaction.guild.id).systems?.verification?.channelId;
             const currentChannel = currentId ? interaction.guild.channels.cache.get(currentId) : null;
@@ -485,14 +495,14 @@ async function handleInteraction(interaction) {
               return true;
             }
             await interaction.reply({
-              content: "**Canal do painel de verificação**\nEscolha abaixo o canal onde o Gojo deve publicar o painel.\nCanal atual: " + (currentChannel ? currentChannel.toString() : "Nenhum canal configurado."),
+              content: "**Canal do painel de verificação**\nEscolha onde publicar o painel.\nCanal atual: " + (currentChannel ? currentChannel.toString() : "Nenhum canal configurado."),
               components:[new ActionRowBuilder().addComponents(menu)],
               flags:MessageFlags.Ephemeral
             });
             return true;
           }
           const menu = roleMenu("verification-role", "Selecione o cargo de verificado", 1);
-          await interaction.reply({content:"Selecione o cargo que será entregue após a verificação:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+          await interaction.reply({content:"Selecione o cargo que será entregue após a aprovação da verificação:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
           return true;
         }
         if (key === "tickets-mode") {
@@ -553,8 +563,8 @@ async function handleInteraction(interaction) {
             Object.assign(d.systems.profile, {nick: nick || d.systems.profile.nick || "", bio: bio || d.systems.profile.bio || "", avatarUrl: avatarUrl || d.systems.profile.avatarUrl || "", bannerUrl: bannerUrl || d.systems.profile.bannerUrl || ""});
             return d;
           });
-          await sendLog(interaction.guild, "🪪 Perfil do Gojo atualizado neste servidor por " + interaction.user + ".");
-          return interaction.editReply("Perfil do Gojo atualizado neste servidor! O perfil global do bot não foi alterado.");
+          await sendLog(interaction.guild, "🪪 Perfil do ZYPhor Salas atualizado neste servidor por " + interaction.user + ".");
+          return interaction.editReply("Perfil do ZYPhor Salas atualizado neste servidor! O perfil global do bot não foi alterado.");
         } catch (error) {
           return interaction.editReply("Não consegui atualizar o perfil: " + String(error.message || error).slice(0, 250));
         }
@@ -622,9 +632,15 @@ async function handleInteraction(interaction) {
           else if(key==="tickets-staff") d.systems.tickets.staffRoles=selected;
           else if(key==="verification-channel") d.systems.verification.channelId=selected[0];
           else if(key==="verification-role") d.systems.verification.roleId=selected[0];
+          else if(key==="verification-category") d.systems.tickets.categoryId=selected[0];
+          else if(key==="verification-staff") d.systems.tickets.staffRoles=selected;
           return d;
         });
-        if (key === "verification-channel") {
+        if (key === "verification-category") {
+          await interaction.update({content:"Categoria dos tickets privados de verificação salva.",components:[]});
+        } else if (key === "verification-staff") {
+          await interaction.update({content:"Equipe responsável pelas verificações salva.",components:[]});
+        } else if (key === "verification-channel") {
           const selectedChannel = interaction.guild.channels.cache.get(selected[0]);
           await interaction.update({content:"Canal de verificação salvo: " + (selectedChannel ? selectedChannel.toString() : "<#"+selected[0]+">") + ".\nAgora use **Publicar painel** para enviar o painel nesse canal.",components:[]});
         } else if (key === "verification-role") {
