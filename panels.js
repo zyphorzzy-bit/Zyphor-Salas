@@ -61,7 +61,7 @@ function createModePanel(mode) {
     "O comando !c identificou o modo cadastrado. A criação de sala dentro do Free Fire depende de uma integração de jogo autorizada; este painel não finge criar uma sala no jogo.";
   const container = new ContainerBuilder();
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
-  return { flags: MessageFlags.IsComponentsV2, components: [container] };
+  return { flags: MessageFlags.IsComponentsV2, components: [container, createButtonRow(createButton("zyphor:room:create:" + id, "Registrar dados da sala"))] };
 }
 
 function createModeNotFoundPanel(identifier) {
