@@ -15,9 +15,9 @@ Configure no painel de variáveis da hospedagem:
 - `DISCORD_TOKEN`: token do bot.
 - `DISCORD_CLIENT_ID`: ID da aplicação Discord.
 - `ZYPHOR_API`: URL base da API, por exemplo `https://api.seudominio.com`.
-- `API_KEY`: chave administrativa com pelo menos 32 caracteres, igual à variável `API_KEY` da hospedagem da API.
+- `ZYPHOR_API_KEY`: chave administrativa com pelo menos 32 caracteres, igual à variável `ZYPHOR_API_KEY` da hospedagem da API. O nome antigo `API_KEY` continua aceito pelo código.
 
-O bot também aceita temporariamente `ZYPHOR_API_URL` como nome antigo, mas prefira `ZYPHOR_API`. Não publique `API_KEY`, não a coloque no Dashboard e não a envie em mensagens.
+O bot também aceita temporariamente `ZYPHOR_API_URL` como nome antigo, mas prefira `ZYPHOR_API`. Não publique `ZYPHOR_API_KEY`, não a coloque no Dashboard e não a envie em mensagens.
 
 ## Ativar o comando !c
 
