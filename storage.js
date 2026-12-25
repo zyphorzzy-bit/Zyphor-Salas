@@ -28,7 +28,7 @@ function defaultGuildData(guildId) {
     guildId: guildId,
     settings: { prefix: "!", language: "pt-BR" },
     permissions: { configManagers: [], staffRoles: [], supportRoles: [] },
-    systems: { rooms: { enabled: true, panelChannel: null, adminRoles: [], roomCounter: 0 } }
+    systems: { rooms: { enabled: true, panelChannel: null, adminRoles: [], roomCounter: 0 }, tickets: { categoryId: null, panelChannelId: null, staffRoles: [], mode: "button", title: "Central de atendimento", description: "Escolha um assunto para abrir seu ticket.", image: "", topics: ["Suporte", "Dúvidas"] }, verification: { channelId: null, roleId: null } }
   };
 }
 
