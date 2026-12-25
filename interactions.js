@@ -752,7 +752,7 @@ async function handleInteraction(interaction) {
       }
       const raw = interaction.fields.getTextInputValue("price").trim().replace(",", ".");
       const price = Number(raw);
-      if (!Number.isFinite(price) || price < 0 || price > 100000) {
+      if (!Number.isFinite(price) || price < 0.01 || price > 10000) {
         await interaction.reply({ content: "Informe um preço válido entre R$ 0,00 e R$ 100.000,00.", flags: MessageFlags.Ephemeral });
         return true;
       }
