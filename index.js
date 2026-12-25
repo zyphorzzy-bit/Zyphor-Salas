@@ -36,22 +36,40 @@ async function registerCommands() {
   const rest = new REST({ version: "10" }).setToken(TOKEN);
   const body = commands.allData.map(command => command.toJSON());
 
+  console.log("[ZYPhor Salas] Registrando comandos slash na aplicação " + CLIENT_ID + "...");
   const registered = await rest.put(
     Routes.applicationCommands(CLIENT_ID),
     { body }
   );
 
-  console.log(
-    "[ZYPhor Salas] " + registered.length + " comando(s) slash registrado(s): " +
-    registered.map(command => "/" + command.name).join(", ")
-  );
+  const names = registered.map(command => "/" + command.name);
+  console.log("[ZYPhor Salas] Registro slash concluído (" + names.length + "): " + names.join(", "));
+  if (!names.includes("/config")) {
+    throw new Error("O Discord não confirmou o registro de /config. Confira DISCORD_CLIENT_ID.");
+  }
 }
 
 client.once("ready", async () => {
-  console.log(`[ZYPhor Salas] Online como ${client.user.tag}`);
+  console.log("[ZYPhor Salas] Online como " + client.user.tag);
+  console.log("[ZYPhor Salas] Conectado em " + client.guilds.cache.size + " servidor(es).");
   storage.ensureDirectories();
-  await systems.initializeSystems(client);
-  await registerCommands();
+
+  // Registra slash antes dos sistemas auxiliares para que uma falha neles
+  // não impeça /config, /criar e /painel-owner de serem publicados.
+  try {
+    await registerCommands();
+  } catch (error) {
+    console.error("[ZYPhor Salas] FALHA AO REGISTRAR COMANDOS SLASH:", error);
+  }
+
+  try {
+    await systems.initializeSystems(client);
+    console.log("[ZYPhor Salas] Sistemas auxiliares inicializados.");
+  } catch (error) {
+    console.error("[ZYPhor Salas] Falha ao inicializar sistemas auxiliares:", error);
+  }
+
+  console.log("[ZYPhor Salas] Inicialização concluída.");
 });
 
 client.on("messageCreate", async message => {
@@ -90,4 +108,11 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.on("error", error => console.error("[ZYPhor Salas] Erro do Discord:", error));
-client.login(TOKEN);
+process.on("unhandledRejection", error => {
+  console.error("[ZYPhor Salas] Promise rejeitada sem tratamento:", error);
+});
+
+client.login(TOKEN).catch(error => {
+  console.error("[ZYPhor Salas] Não foi possível conectar ao Discord:", error);
+  process.exitCode = 1;
+});
