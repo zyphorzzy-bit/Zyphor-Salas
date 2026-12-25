@@ -1,52 +1,45 @@
 "use strict";
 
 const {
-  ContainerBuilder,
-  TextDisplayBuilder,
-  SeparatorBuilder,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  MessageFlags
+  ContainerBuilder, TextDisplayBuilder, SeparatorBuilder,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags
 } = require("discord.js");
 
-function createButton(customId, label) {
-  return new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(ButtonStyle.Secondary);
+function createButton(customId, label, style = ButtonStyle.Secondary) {
+  return new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
 }
-
 function createButtonRow(...buttons) {
   return new ActionRowBuilder().addComponents(buttons);
 }
-
-function createHomePanel() {
+function createTextPanel(title, description, rows = []) {
   const container = new ContainerBuilder();
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    "# ZYPhor Salas — Configuração\n" +
-    "Central de configuração do servidor.\n\n" +
-    "**Áreas disponíveis**\n" +
-    "・Salas e modos\n" +
-    "・Permissões da equipe\n" +
-    "・Canais de publicação\n" +
-    "・Registros e monitoramento"
-  ));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent("# " + title + "\n" + description));
   container.addSeparatorComponents(new SeparatorBuilder());
-  return {
-    flags: MessageFlags.IsComponentsV2,
-    components: [
-      container,
-      createButtonRow(createButton("zyphor:rooms", "Salas e modos"), createButton("zyphor:permissions", "Permissões")),
+  return { flags: MessageFlags.IsComponentsV2, components: [container, ...rows] };
+}
+function createHomePanel(guildName = "servidor") {
+  return createTextPanel("ZYPhor Salas — Configuração do servidor",
+    "Servidor: **" + String(guildName).slice(0,100) + "**\nConfigure os recursos deste servidor. O acesso é liberado ao dono, administradores e cargos gestores definidos.",
+    [
+      createButtonRow(createButton("zyphor:rooms", "Salas e modos"), createButton("zyphor:permissions", "Gestores")),
       createButtonRow(createButton("zyphor:logs", "Registros"))
-    ]
-  };
+    ]);
 }
-
+function createOwnerPanel(settings = {}) {
+  const price = Number(settings.roomPrice || 0);
+  const guildId = settings.rewardGuildId || "Não definido";
+  const roleId = settings.rewardRoleId || "Não definido";
+  return createTextPanel("ZYPhor Salas — Owner Panel",
+    "**Painel global exclusivo do proprietário.**\nPreço por sala: **R$ " + price.toFixed(2).replace(".", ",") + "**\nServidor de recompensa: **" + guildId + "**\nCargo de recompensa: **" + roleId + "**\n\nAs opções abaixo salvam configurações globais. A confirmação automática de pagamentos depende da integração de pagamento.",
+    [
+      createButtonRow(createButton("zsowner:price", "Definir preço"), createButton("zsowner:guild", "Servidor de recompensa")),
+      createButtonRow(createButton("zsowner:role", "Cargo de recompensa"), createButton("zsowner:refresh", "Atualizar painel"))
+    ]);
+}
 function createSimplePanel(title, description) {
-  const container = new ContainerBuilder();
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent("# ZYPhor Salas — " + title + "\n" + description));
-  container.addSeparatorComponents(new SeparatorBuilder());
-  return { flags: MessageFlags.IsComponentsV2, components: [container, createButtonRow(createButton("zyphor:back", "Voltar"))] };
+  return createTextPanel("ZYPhor Salas — " + title, description,
+    [createButtonRow(createButton("zyphor:back", "Voltar"))]);
 }
-
 function createModePanel(mode) {
   const settings = mode.settings && typeof mode.settings === "object" ? mode.settings : {};
   const details = Object.keys(settings).length
@@ -54,23 +47,12 @@ function createModePanel(mode) {
     : "Este modo ainda não possui configurações detalhadas cadastradas.";
   const name = String(mode.name || "Sem nome").slice(0, 80);
   const id = String(mode.id || "").slice(0, 40);
-  const text = "# ZYPhor Salas — Modo encontrado\n" +
-    "**Nome:** " + name + "\n" +
-    "**Identificador:** " + id + "\n\n" +
-    "**Configurações deste modo**\n" + details + "\n\n" +
-    "O comando !c identificou o modo cadastrado. A criação de sala dentro do Free Fire depende de uma integração de jogo autorizada; este painel não finge criar uma sala no jogo.";
-  const container = new ContainerBuilder();
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
-  return { flags: MessageFlags.IsComponentsV2, components: [container, createButtonRow(createButton("zyphor:room:create:" + id, "Registrar dados da sala"))] };
+  return createTextPanel("ZYPhor Salas — Modo encontrado",
+    "**Nome:** " + name + "\n**Identificador:** " + id + "\n\n**Configurações deste modo**\n" + details + "\n\nEste painel registra os dados fornecidos; não cria uma sala automaticamente dentro do Free Fire.",
+    [createButtonRow(createButton("zyphor:room:create:" + id, "Registrar dados da sala"))]);
 }
-
 function createModeNotFoundPanel(identifier) {
-  const container = new ContainerBuilder();
-  const text = "# ZYPhor Salas — Modo não encontrado\n" +
-    "Não existe um modo cadastrado com o identificador " + String(identifier).slice(0, 80) + ".\n\n" +
-    "Confira o nome ou ID no Dashboard e tente novamente com !c <modo>.";
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
-  return { flags: MessageFlags.IsComponentsV2, components: [container] };
+  return createTextPanel("ZYPhor Salas — Modo não encontrado",
+    "Não existe um modo cadastrado com o identificador **" + String(identifier).slice(0, 80) + "**.\nConfira o nome ou ID no Dashboard e tente novamente com !c <modo>.");
 }
-
-module.exports = { createHomePanel, createSimplePanel, createModePanel, createModeNotFoundPanel, createButton, createButtonRow };
+module.exports = { createHomePanel, createOwnerPanel, createSimplePanel, createModePanel, createModeNotFoundPanel, createButton, createButtonRow };
