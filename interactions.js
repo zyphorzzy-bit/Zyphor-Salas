@@ -156,7 +156,7 @@ async function handleButton(interaction) {
   }
   if (action === "verification") {
     const menu = settingsMenu("verification-choice", "O que deseja configurar?", [
-      {label:"Categoria dos tickets privados",value:"category"},{label:"Equipe de verificação",value:"staff"},{label:"Canal do painel",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Foto/banner do painel",value:"image"},{label:"Publicar painel",value:"publish"}
+      {label:"Canal do painel",value:"channel"},{label:"Cargo de verificado",value:"role"},{label:"Aparência e botão",value:"appearance"},{label:"Foto/banner do painel",value:"image"},{label:"Publicar painel",value:"publish"}
     ]);
     await interaction.reply({content:"**Verificação** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
@@ -476,16 +476,6 @@ async function handleInteraction(interaction) {
           await interaction.showModal(modal); return true;
         }
         if (key === "verification-choice") {
-          if (value === "category") {
-            const menu = channelMenu("verification-category", "Selecione a categoria dos tickets", [ChannelType.GuildCategory]);
-            await interaction.reply({content:"Selecione a categoria onde serão criados os tickets privados de verificação:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
-            return true;
-          }
-          if (value === "staff") {
-            const menu = roleMenu("verification-staff", "Selecione os cargos da equipe", 5);
-            await interaction.reply({content:"Selecione os cargos autorizados a analisar, aprovar e recusar verificações:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
-            return true;
-          }
           if (value === "channel") {
             const currentId = storage.getGuild(interaction.guild.id).systems?.verification?.channelId;
             const currentChannel = currentId ? interaction.guild.channels.cache.get(currentId) : null;
@@ -632,15 +622,9 @@ async function handleInteraction(interaction) {
           else if(key==="tickets-staff") d.systems.tickets.staffRoles=selected;
           else if(key==="verification-channel") d.systems.verification.channelId=selected[0];
           else if(key==="verification-role") d.systems.verification.roleId=selected[0];
-          else if(key==="verification-category") d.systems.tickets.categoryId=selected[0];
-          else if(key==="verification-staff") d.systems.tickets.staffRoles=selected;
           return d;
         });
-        if (key === "verification-category") {
-          await interaction.update({content:"Categoria dos tickets privados de verificação salva.",components:[]});
-        } else if (key === "verification-staff") {
-          await interaction.update({content:"Equipe responsável pelas verificações salva.",components:[]});
-        } else if (key === "verification-channel") {
+        if (key === "verification-channel") {
           const selectedChannel = interaction.guild.channels.cache.get(selected[0]);
           await interaction.update({content:"Canal de verificação salvo: " + (selectedChannel ? selectedChannel.toString() : "<#"+selected[0]+">") + ".\nAgora use **Publicar painel** para enviar o painel nesse canal.",components:[]});
         } else if (key === "verification-role") {
