@@ -3,7 +3,7 @@
 const { SlashCommandBuilder, MessageFlags } = require("discord.js");
 const config = require("./config");
 const panels = require("./panels");
-const ticketSystem = require("./ticket-system");
+const ticketSystem = require("./ticket-system");\nconst utils = require("./utils");\nconst storage = require("./storage");
 
 const configCommand = new SlashCommandBuilder()
   .setName("config")
@@ -27,105 +27,23 @@ const ownerPanelCommand = new SlashCommandBuilder()
 const allData = [configCommand, createCommand, ownerPanelCommand];
 
 async function executeConfig(interaction) {
+  if (!interaction.guild) {
+    return interaction.reply({ content: "Use este comando dentro de um servidor.", flags: MessageFlags.Ephemeral });
+  }
+  const data = storage.getGuild(interaction.guild.id);
+  if (!utils.canManageConfig(interaction.guild, interaction.member, data)) {
+    return interaction.reply({ content: "Você não tem permissão para configurar este servidor. O dono, administradores ou cargos gestores podem usar /config.", flags: MessageFlags.Ephemeral });
+  }
+  return interaction.reply({ ...panels.createHomePanel(interaction.guild.name), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
+}
+
+async function executeOwnerPanel(interaction) {
   if (interaction.user.id !== ticketSystem.OWNER_ID) {
-    return interaction.reply({
-      content: "Somente o proprietário autorizado pode configurar o ZYPhor Salas.",
-      flags: MessageFlags.Ephemeral
-    });
+    return interaction.reply({ content: "Acesso negado. Este painel é exclusivo do proprietário global.", flags: MessageFlags.Ephemeral });
   }
   if (!interaction.guild) {
-    return interaction.reply({
-      content: "Use este comando dentro de um servidor.",
-      flags: MessageFlags.Ephemeral
-    });
+    return interaction.reply({ content: "Abra este painel dentro de um servidor do bot.", flags: MessageFlags.Ephemeral });
   }
-  return interaction.reply(ticketSystem.adminPanel());
+  return interaction.reply({ ...panels.createOwnerPanel(storage.getGlobal()), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
 }
 
-function privatePanel(panel, ephemeral) {
-  if (ephemeral) delete panel.flags;
-  return panel;
-}
-
-async function showModePanel(target, identifier, ephemeral = false) {
-  if (!identifier || identifier.length > 80) {
-    return target.reply(privatePanel(
-      panels.createSimplePanel("Identificador inválido", "Informe o nome completo ou identificador de um modo cadastrado."),
-      ephemeral
-    ));
-  }
-
-  if (!config.api.baseUrl || !config.api.key) {
-    return target.reply(privatePanel(
-      panels.createSimplePanel("API não configurada", "Defina ZYPHOR_API e ZYPHOR_API_KEY nas variáveis do bot para consultar os modos."),
-      ephemeral
-    ));
-  }
-
-  try {
-    const baseUrl = config.api.baseUrl.replace(/\/+$/, "");
-    const response = await fetch(baseUrl + "/v1/modes?limit=100", {
-      headers: { Authorization: "Bearer " + config.api.key },
-      signal: AbortSignal.timeout(10000)
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.message || ("API respondeu " + response.status));
-
-    const modes = Array.isArray(payload.modes) ? payload.modes : [];
-    const normalized = identifier.toLocaleLowerCase("pt-BR");
-    const mode = modes.find(item =>
-      String(item.id || "").toLocaleLowerCase("pt-BR") === normalized ||
-      String(item.name || "").toLocaleLowerCase("pt-BR") === normalized
-    );
-
-    const panel = mode
-      ? panels.createModePanel(mode)
-      : panels.createModeNotFoundPanel(identifier);
-
-    return target.reply(privatePanel(panel, ephemeral));
-  } catch (error) {
-    console.error("[ZYPhor Salas] Falha ao consultar modo:", error);
-    return target.reply(privatePanel(
-      panels.createSimplePanel("Falha ao consultar a API", "Não consegui consultar os modos agora. Confira a conexão da API e tente novamente."),
-      ephemeral
-    ));
-  }
-}
-
-async function execute(interaction) {
-  if (interaction.commandName === "config" || interaction.commandName === "painel-owner") {
-    return executeConfig(interaction);
-  }
-
-  if (interaction.commandName === "criar") {
-    if (!interaction.guild) {
-      return interaction.reply({
-        content: "Use este comando dentro de um servidor.",
-        flags: MessageFlags.Ephemeral
-      });
-    }
-
-    const identifier = interaction.options.getString("modo", true).trim();
-    await interaction.deferReply({
-      flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
-    });
-
-    return showModePanel({
-      reply: payload => interaction.editReply(payload)
-    }, identifier, true);
-  }
-}
-
-async function executePrefix(message) {
-  if (!message.guild || message.author.bot) return false;
-  const match = message.content.match(/^!c\s+(.+)$/i);
-  if (!match) return false;
-
-  const identifier = match[1].trim();
-  await showModePanel({
-    reply: payload => message.reply(payload)
-  }, identifier, false);
-  return true;
-}
-
-module.exports = { data: configCommand, allData, execute, executePrefix };
