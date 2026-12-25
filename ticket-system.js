@@ -186,4 +186,14 @@ async function handlePrefix(message) {
   await message.delete().catch(()=>{});
   return true;
 }
-module.exports={adminPanel,handle,handlePrefix,OWNER_ID};
+async function publishConfiguredPanel(guild, type) {
+  const d = getConfig(guild.id);
+  const channelId = type === "tickets" ? d.systems.tickets.panelChannelId : d.systems.verification.channelId;
+  const channel = channelId ? guild.channels.cache.get(channelId) : null;
+  if (!channel || !channel.isTextBased() || !channel.isSendable()) {
+    throw new Error("Configure um canal válido antes de publicar o painel.");
+  }
+  await channel.send(type === "tickets" ? ticketPanel(d.systems.tickets) : verifyPanel());
+  return channel;
+}
+module.exports={adminPanel,handle,handlePrefix,OWNER_ID,publishConfiguredPanel};
