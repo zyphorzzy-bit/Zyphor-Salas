@@ -405,7 +405,7 @@ async function handleInteraction(interaction) {
         if (key === "verification-choice" && value === "image") {
           const current=storage.getGuild(interaction.guild.id).systems.verification || {};
           const modal=new ModalBuilder().setCustomId("zyphor:set:verification-image").setTitle("Foto/banner da verificação");
-          const field=new TextInputBuilder().setCustomId("image").setLabel("URL HTTPS da imagem (vazio remove)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500);
+          const field=new TextInputBuilder().setCustomId("image").setLabel("URL HTTPS de imagem ou GIF (vazio remove)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500);
           if(current.image) field.setValue(current.image);
           modal.addComponents(new ActionRowBuilder().addComponents(field));
           await interaction.showModal(modal); return true;
@@ -424,10 +424,19 @@ async function handleInteraction(interaction) {
           await interaction.showModal(modal); return true;
         }
         if (key === "verification-choice") {
-          const menu = value === "channel"
-            ? channelMenu("verification-channel", "Selecione o canal de verificação", [ChannelType.GuildText])
-            : roleMenu("verification-role", "Selecione o cargo de verificado", 1);
-          await interaction.reply({content:"Selecione a opção:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
+          if (value === "channel") {
+            const currentId = storage.getGuild(interaction.guild.id).systems?.verification?.channelId;
+            const currentChannel = currentId ? interaction.guild.channels.cache.get(currentId) : null;
+            const menu = channelMenu("verification-channel", "Toque aqui e escolha o canal", [ChannelType.GuildText, ChannelType.GuildAnnouncement]);
+            await interaction.reply({
+              content: "**Canal do painel de verificação**\nEscolha abaixo o canal onde o Gojo deve publicar o painel.\nCanal atual: " + (currentChannel ? currentChannel.toString() : "Nenhum canal configurado."),
+              components:[new ActionRowBuilder().addComponents(menu)],
+              flags:MessageFlags.Ephemeral
+            });
+            return true;
+          }
+          const menu = roleMenu("verification-role", "Selecione o cargo de verificado", 1);
+          await interaction.reply({content:"Selecione o cargo que será entregue após a verificação:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
           return true;
         }
         if (key === "tickets-mode") {
@@ -510,7 +519,7 @@ async function handleInteraction(interaction) {
         const image=interaction.fields.getTextInputValue("image").trim();
         if(image && !/^https:\/\//i.test(image)) { await interaction.reply({content:"A imagem precisa usar uma URL HTTPS.",flags:MessageFlags.Ephemeral}); return true; }
         await storage.updateGuild(interaction.guild.id,d=>{d.systems.verification ||= {};d.systems.verification.image=image;return d;});
-        await interaction.reply({content:"Foto/banner do painel salvo. Publique o painel novamente para aplicar.",flags:MessageFlags.Ephemeral}); return true;
+        await interaction.reply({content:"Imagem/GIF do painel salvo. Publique o painel novamente para aplicar.",flags:MessageFlags.Ephemeral}); return true;
       }
       if (interaction.isModalSubmit() && key === "verification-appearance") {
         const title=interaction.fields.getTextInputValue("title").trim(), description=interaction.fields.getTextInputValue("description").trim();
@@ -559,7 +568,15 @@ async function handleInteraction(interaction) {
           else if(key==="verification-role") d.systems.verification.roleId=selected[0];
           return d;
         });
-        await interaction.update({content:"Configuração salva neste servidor.",components:[]});
+        if (key === "verification-channel") {
+          const selectedChannel = interaction.guild.channels.cache.get(selected[0]);
+          await interaction.update({content:"Canal de verificação salvo: " + (selectedChannel ? selectedChannel.toString() : "<#"+selected[0]+">") + ".\nAgora use **Publicar painel** para enviar o painel nesse canal.",components:[]});
+        } else if (key === "verification-role") {
+          const selectedRole = interaction.guild.roles.cache.get(selected[0]);
+          await interaction.update({content:"Cargo de verificado salvo: " + (selectedRole ? selectedRole.toString() : selected[0]) + ".",components:[]});
+        } else {
+          await interaction.update({content:"Configuração salva neste servidor.",components:[]});
+        }
         return true;
       }
     }
