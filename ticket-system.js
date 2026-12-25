@@ -201,25 +201,31 @@ async function handlePrefix(message) {
   return true;
 }
 async function publishConfiguredPanel(guild,type,fallbackChannel=null) {
+  if(type!=="tickets"&&type!=="verification") throw new Error("Tipo de painel inválido.");
   const d=getConfig(guild.id);
-  const configuredId=type==="tickets"?d.systems.tickets.panelChannelId:d.systems.verification.channelId;
+  const settings=type==="tickets"?d.systems.tickets:d.systems.verification;
+  const idKey=type==="tickets"?"panelChannelId":"channelId";
+  const configuredId=settings[idKey];
   let channel=configuredId?guild.channels.cache.get(configuredId):null;
   if(configuredId&&!channel) channel=await guild.channels.fetch(configuredId).catch(()=>null);
-  if(!channel&&fallbackChannel&&fallbackChannel.guildId===guild.id) {
-    channel=fallbackChannel;
+  const canPublish=c=>Boolean(c&&c.guildId===guild.id&&c.isTextBased()&&c.isSendable());
+  if(!canPublish(channel)) {
+    const fallback=fallbackChannel&&fallbackChannel.guildId===guild.id&&canPublish(fallbackChannel)?fallbackChannel:null;
+    if(!fallback) {
+      throw new Error(configuredId
+        ?"O canal salvo não é um canal de texto publicável ou o Gojo não tem permissão para enviar mensagens nele. Selecione outro canal em /config ou publique novamente a partir de um canal de texto onde o Gojo possa enviar mensagens."
+        :"Selecione um canal de texto em /config ou use Publicar painel dentro de um canal onde o Gojo possa enviar mensagens.");
+    }
+    channel=fallback;
     await storage.updateGuild(guild.id,current=>{
       current.systems ||= {};
       current.systems.tickets ||= {};
       current.systems.verification ||= {};
-      if(type==="tickets") current.systems.tickets.panelChannelId=channel.id;
-      else current.systems.verification.channelId=channel.id;
+      current.systems[type][idKey]=channel.id;
       return current;
     });
   }
-  if(!channel||!channel.isTextBased()||!channel.isSendable()) {
-    throw new Error("Não encontrei um canal de texto acessível. Escolha um canal em /config e confira se o Gojo tem permissão para ver e enviar mensagens nele.");
-  }
-  await channel.send(type==="tickets"?ticketPanel(d.systems.tickets):verifyPanel(d.systems.verification));
+  await channel.send(type==="tickets"?ticketPanel(settings):verifyPanel(settings));
   return channel;
 }
 module.exports={adminPanel:()=>({content:"Use /config para configurar os sistemas.",flags:MessageFlags.Ephemeral}),handle,handlePrefix,OWNER_ID,publishConfiguredPanel};
