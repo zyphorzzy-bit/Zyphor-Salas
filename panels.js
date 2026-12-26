@@ -99,8 +99,8 @@ function createModePanel(mode) {
 }
 function createRoomPanel(room, mode = {}) {
   const settings = mode.settings && typeof mode.settings === "object" ? mode.settings : {};
-  const players = Array.isArray(room.participants) ? room.participants : [];
-  const ready = Array.isArray(room.readyPlayers) ? room.readyPlayers : [];
+  const players = Array.isArray(room.goPlayers) ? room.goPlayers : (Array.isArray(room.participants) ? room.participants : []);
+  const ready = Array.isArray(room.readyPlayers) ? room.readyPlayers : players.filter(player => player.ready).map(player => player.userId);
   const required = Math.max(1, Number(room.requiredGo || settings.requiredGo || 2));
   const platforms = Array.isArray(settings.platforms) ? settings.platforms : ["mobile", "pc"];
   const platformLine = platforms.map(value => value === "mobile" ? "<:mobile:1586098004912246854> **Mobile**" : value === "pc" || value === "emulator" ? "<:emulador:1586098006518669467> **PC**" : null).filter(Boolean).join("  ·  ") || "Não definido";
