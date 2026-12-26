@@ -103,6 +103,28 @@ function roomModal(modeId, defaultCapacity = 48) {
 }
 
 async function handleButton(interaction) {
+  const roomButton = String(interaction.customId || "").match(/^zyphor:room:(copy|refresh|go):([0-9a-f-]{36})$/i);
+  if (roomButton) {
+    try {
+      const result = await storeApi("/v1/rooms/" + roomButton[2]);
+      const room = result.room;
+      if (roomButton[1] === "copy") {
+        await interaction.reply({ content: "<:fx_id:1585723913034276966> ID da sala: `${room.roomCode}`", flags: MessageFlags.Ephemeral });
+        return true;
+      }
+      if (roomButton[1] === "go") {
+        const started = await storeApi("/v1/rooms/" + room.id + "/go", "POST", { actorId: interaction.user.id });
+        await interaction.reply({ content: "Sala iniciada com sucesso.", flags: MessageFlags.Ephemeral });
+        return true;
+      }
+      const modeResult = await storeApi("/v1/modes/" + encodeURIComponent(room.modeId));
+      await interaction.update(panels.createRoomPanel(room, modeResult.mode || {}));
+      return true;
+    } catch (error) {
+      await interaction.reply({ content: "Não foi possível executar a ação: " + String(error.message).slice(0, 220), flags: MessageFlags.Ephemeral }).catch(() => {});
+      return true;
+    }
+  }
   if (interaction.customId.startsWith("zsowner:")) {
     if (interaction.user.id !== ticketSystem.OWNER_ID) {
       await interaction.reply({ content: "Acesso negado ao Owner Panel.", flags: MessageFlags.Ephemeral });
