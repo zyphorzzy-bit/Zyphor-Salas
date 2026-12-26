@@ -213,9 +213,15 @@ async function handleButton(interaction) {
     return true;
   }
   if (action === "rooms") {
-    const menu = settingsMenu("rooms-choice", "O que deseja configurar?", [
-      {label:"Canal de salas",value:"channel",description:"Canal de referência para o sistema"},
-      {label:"Cargos administradores",value:"roles",description:"Cargos autorizados a administrar salas"}
+    const menu = settingsMenu("rooms-choice", "Configurações das salas", [
+      {label:"Canal dos painéis fixos",value:"channel",description:"Onde publicar os painéis de sala"},
+      {label:"Cargos administradores",value:"roles",description:"Cargos autorizados a administrar salas"},
+      {label:"DM do mediador: ativar",value:"dm-on"},
+      {label:"DM do mediador: desativar",value:"dm-off"},
+      {label:"Apagar DM após 5 minutos",value:"dm-5"},
+      {label:"Apagar DM após 15 minutos",value:"dm-15"},
+      {label:"Apagar DM após 30 minutos",value:"dm-30"},
+      {label:"Apagar DM após 60 minutos",value:"dm-60"}
     ]);
     await interaction.reply({content:"**Salas e modos** — escolha uma configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
     return true;
@@ -443,8 +449,19 @@ async function handleInteraction(interaction) {
           return true;
         }
         if (key === "rooms-choice") {
+          if (value === "dm-on" || value === "dm-off") {
+            await storage.updateGuild(interaction.guild.id, d => { d.systems.rooms.dmEnabled = value === "dm-on"; return d; });
+            await interaction.reply({content:"DM do mediador " + (value === "dm-on" ? "ativada" : "desativada") + ".",flags:MessageFlags.Ephemeral});
+            return true;
+          }
+          if (/^dm-(5|15|30|60)$/.test(value)) {
+            const minutes = Number(value.slice(3));
+            await storage.updateGuild(interaction.guild.id, d => { d.systems.rooms.dmDeleteAfterMinutes = minutes; return d; });
+            await interaction.reply({content:"A DM será apagada após " + minutes + " minutos.",flags:MessageFlags.Ephemeral});
+            return true;
+          }
           const menu = value === "channel"
-            ? channelMenu("rooms-channel", "Selecione o canal de salas", [ChannelType.GuildText, ChannelType.GuildAnnouncement])
+            ? channelMenu("rooms-channel", "Selecione o canal dos painéis fixos", [ChannelType.GuildText, ChannelType.GuildAnnouncement])
             : roleMenu("rooms-roles", "Selecione os cargos administradores");
           await interaction.reply({content:"Selecione a configuração:",components:[new ActionRowBuilder().addComponents(menu)],flags:MessageFlags.Ephemeral});
           return true;
