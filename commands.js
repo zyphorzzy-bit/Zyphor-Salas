@@ -34,8 +34,45 @@ async function execute(i){
  }
  return false;
 }
+async function handleGoMessage(message) {
+  if (!message.guild || message.author.bot || !/^(?:[!.]?go|gg|g)$/i.test(message.content.trim())) return false;
+  const guild = storage.getGuild(message.guild.id);
+  const rooms = guild.systems?.rooms?.activeRooms || [];
+  const active = rooms.find(item => item.channelId === message.channelId);
+  if (!active || !config.api.baseUrl || !config.api.key) return false;
+  if (message.author.id === active.creatorId) { /* O criador também pode confirmar GO. */ }
+  const base = config.api.baseUrl.replace(/\\/+$/, "");
+  try {
+    const roomResponse = await fetch(base + "/v1/rooms/" + active.roomId, { headers: { Authorization: "Bearer " + config.api.key }, signal: AbortSignal.timeout(9000) });
+    const roomPayload = await roomResponse.json().catch(() => ({}));
+    if (!roomResponse.ok || !roomPayload.room || roomPayload.room.status !== "waiting") return true;
+    const modeResponse = await fetch(base + "/v1/modes/" + encodeURIComponent(active.modeId), { headers: { Authorization: "Bearer " + config.api.key }, signal: AbortSignal.timeout(9000) });
+    const modePayload = await modeResponse.json().catch(() => ({}));
+    const mode = modePayload.mode || { id: active.modeId, name: active.modeId, settings: {} };
+    const required = Math.max(1, Math.min(Number(roomPayload.room.capacity || 2), Number(mode.settings?.requiredGo || 2)));
+    let players = Array.isArray(active.goPlayers) ? active.goPlayers : [];
+    if (!players.some(player => player.userId === message.author.id)) players.push({ userId: message.author.id, name: message.member?.displayName || message.author.username, ready: true });
+    await storage.updateGuild(message.guild.id, data => {
+      const entry = data.systems.rooms.activeRooms.find(item => item.roomId === active.roomId);
+      if (entry) entry.goPlayers = players;
+      return data;
+    });
+    const room = { ...roomPayload.room, goPlayers: players, readyPlayers: players.map(player => player.userId), requiredGo: required };
+    if (players.length >= required) {
+      const startResponse = await fetch(base + "/v1/rooms/" + active.roomId + "/go", { method: "POST", headers: { Authorization: "Bearer " + config.api.key, "Content-Type": "application/json" }, body: JSON.stringify({ actorId: active.creatorId }), signal: AbortSignal.timeout(10000) });
+      const started = await startResponse.json().catch(() => ({}));
+      if (startResponse.ok && started.room) room.status = started.room.status;
+    }
+    const channel = await message.guild.channels.fetch(active.channelId).catch(() => null);
+    const panelMessage = channel?.isTextBased() ? await channel.messages.fetch(active.messageId).catch(() => null) : null;
+    if (panelMessage) await panelMessage.edit(panels.createRoomPanel(room, mode)).catch(() => {});
+    await message.react("1585723930788888586").catch(() => {});
+    return true;
+  } catch (error) { console.error("[ZYPhor Salas] Falha ao processar GO:", error); return true; }
+}
 async function executePrefix(message){
  if(message.author.bot)return false;
+ if(await handleGoMessage(message))return true;
 
  const saldoMatch=message.content.trim().match(/^!saldo$/i);
  if(saldoMatch){
