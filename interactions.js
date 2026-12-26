@@ -352,23 +352,32 @@ async function handleRoomModal(interaction, modeId) {
     return interaction.editReply("Não foi possível registrar a sala: " + String(payload.message || "erro da API").slice(0, 300));
   }
   const room = payload.room;
-  await sendLog(interaction.guild, "🆕 Sala registrada por " + interaction.user + "\nModo: **" + modeId + "**\nID: `" + room.roomCode + "`\nCapacidade: **" + room.capacity + "**");
-  const container = new ContainerBuilder();
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    "# ZYPhor Salas — Registro concluído\n" +
-    "**Modo:** " + modeId + "\n" +
-    "**ID do registro:** " + room.id + "\n" +
-    "**ID da sala:** " + room.roomCode + "\n" +
-    "**Senha:** " + room.password + "\n" +
-    "**Capacidade:** " + room.capacity + "\n" +
-    "**Estado:** Aguardando\n\n" +
-    "Os dados foram salvos na API. Isso registra a sala informada; não cria uma sala automaticamente dentro do Free Fire."
-  ));
-  const actions = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("zyphor:room:go:" + room.id).setLabel("Iniciar registro").setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId("zyphor:room:end:" + room.id).setLabel("Encerrar registro").setStyle(ButtonStyle.Danger)
-  );
-  return interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [container, actions] });
+  const guildSettings = storage.getGuild(interaction.guild.id);
+  const roomSettings = guildSettings.systems?.rooms || {};
+  const modeResponse = await fetch(baseUrl + "/v1/modes/" + encodeURIComponent(modeId), { headers: { Authorization: "Bearer " + config.api.key }, signal: AbortSignal.timeout(8000) });
+  const modePayload = await modeResponse.json().catch(() => ({}));
+  const mode = modePayload.mode || { id: modeId, name: modeId, settings: {} };
+  const targetChannelId = roomSettings.panelChannel || interaction.channelId;
+  const targetChannel = await interaction.guild.channels.fetch(targetChannelId).catch(() => null);
+  if (!targetChannel || !targetChannel.isTextBased() || !targetChannel.isSendable()) return interaction.editReply("Sala registrada, mas não encontrei um canal de texto válido para publicar o painel. Configure o canal em /config → Salas e modos.");
+  const panelMessage = await targetChannel.send({ ...panels.createRoomPanel(room, mode) });
+  await storage.updateGuild(interaction.guild.id, data => {
+    data.systems.rooms ||= {};
+    data.systems.rooms.activeRooms ||= [];
+    data.systems.rooms.activeRooms = data.systems.rooms.activeRooms.filter(item => item.roomId !== room.id);
+    data.systems.rooms.activeRooms.unshift({ roomId: room.id, channelId: targetChannel.id, messageId: panelMessage.id, modeId, creatorId: interaction.user.id, guildId: interaction.guild.id, createdAt: new Date().toISOString() });
+    data.systems.rooms.activeRooms = data.systems.rooms.activeRooms.slice(0, 50);
+    return data;
+  });
+  if (roomSettings.dmEnabled !== false) {
+    const dm = await interaction.user.send({ ...panels.createMediatorDm(room, mode) }).catch(() => null);
+    if (dm) {
+      const deleteMinutes = Math.min(1440, Math.max(1, Number(roomSettings.dmDeleteAfterMinutes) || 15));
+      setTimeout(() => dm.delete().catch(() => {}), deleteMinutes * 60_000).unref?.();
+    }
+  }
+  await sendLog(interaction.guild, "<:fx_criar:1585723899172364402> Sala registrada por " + interaction.user + "\\nModo: **" + modeId + "**\\nID: `" + room.roomCode + "`\\nCapacidade: **" + room.capacity + "**\\nPainel: " + targetChannel);
+  return interaction.editReply(" <:fx_ok:1585723930788888586> Sala registrada! O painel fixo foi publicado em " + targetChannel + (roomSettings.dmEnabled === false ? "." : " e enviei o painel do mediador pela DM."));
 }
 
 async function handleInteraction(interaction) {
