@@ -41,7 +41,7 @@ async function handleGoMessage(message) {
   const active = rooms.find(item => item.channelId === message.channelId);
   if (!active || !config.api.baseUrl || !config.api.key) return false;
   if (message.author.id === active.creatorId) { /* O criador também pode confirmar GO. */ }
-  const base = config.api.baseUrl.replace(/\\/+$/, "");
+  const base = config.api.baseUrl.replace(/\/+$/, "");
   try {
     const roomResponse = await fetch(base + "/v1/rooms/" + active.roomId, { headers: { Authorization: "Bearer " + config.api.key }, signal: AbortSignal.timeout(9000) });
     const roomPayload = await roomResponse.json().catch(() => ({}));
