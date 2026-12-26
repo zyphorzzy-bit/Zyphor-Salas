@@ -109,7 +109,7 @@ async function handleButton(interaction) {
       const result = await storeApi("/v1/rooms/" + roomButton[2]);
       const room = result.room;
       if (roomButton[1] === "copy") {
-        await interaction.reply({ content: "<:fx_id:1585723913034276966> ID da sala: `${room.roomCode}`", flags: MessageFlags.Ephemeral });
+        await interaction.reply({ content: "<:fx_id:1585723913034276966> ID da sala: `" + room.roomCode + "`", flags: MessageFlags.Ephemeral });
         return true;
       }
       if (roomButton[1] === "go") {
