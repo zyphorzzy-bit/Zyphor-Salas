@@ -97,10 +97,26 @@ function createModePanel(mode) {
     [createButtonRow(createButton("zyphor:room:create:" + id, "Registrar dados da sala", ButtonStyle.Success, "criar"))]
   );
 }
+function createRoomPanel(room, mode = {}) {
+  const settings = mode.settings && typeof mode.settings === "object" ? mode.settings : {};
+  const players = Array.isArray(room.participants) ? room.participants : [];
+  const ready = Array.isArray(room.readyPlayers) ? room.readyPlayers : [];
+  const required = Math.max(1, Number(room.requiredGo || settings.requiredGo || 2));
+  const platforms = Array.isArray(settings.platforms) ? settings.platforms : ["mobile", "pc"];
+  const platformLine = platforms.map(value => value === "mobile" ? "<:mobile:1586098004912246854> **Mobile**" : value === "pc" || value === "emulator" ? "<:emulador:1586098006518669467> **PC**" : null).filter(Boolean).join("  ·  ") || "Não definido";
+  const playerLines = players.length ? players.slice(0, 20).map(player => (ready.includes(player.userId) ? "<:fx_ok:1585723930788888586>" : "<:relogio:1585723940767010906>") + " **" + String(player.name || "Jogador").slice(0, 50) + "**").join("\n") : "Ninguém entrou na sala ainda.";
+  const container = new ContainerBuilder();
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent("# <:fx_mediador:1585723925126713587> Painel do Mediador\n**" + (room.status === "running" ? "Sala iniciada" : "Aguardando jogadores") + "** · " + String(mode.name || room.modeId || "Modo").slice(0, 60) + "\n━━━━━━━━━━━━━━━━━━━━\n<:fx_id:1585723913034276966> **ID**  `" + String(room.roomCode || "—").slice(0, 40) + "`\n<:fx_senha:1585723948509827226> **Senha**  `" + String(room.password || "—").slice(0, 40) + "`\n<:fx_users:1585723904167772192> **Jogadores**  " + players.length + "/" + Number(room.capacity || 0) + "\n**Plataformas**  " + platformLine + "\n━━━━━━━━━━━━━━━━━━━━\n**Jogadores e confirmações GO**\n" + playerLines + "\n\n<:fx_ok_circulo:1585723931942195364> **Confirmações:** " + ready.length + "/" + required));
+  const actions = createButtonRow(createButton("zyphor:room:copy:" + room.id, "Copiar ID", ButtonStyle.Secondary, "copiar"), createButton("zyphor:room:go:" + room.id, "Iniciar agora", ButtonStyle.Success, "criar"), createButton("zyphor:room:refresh:" + room.id, "Atualizar", ButtonStyle.Secondary, "atualizar"));
+  return { flags: MessageFlags.IsComponentsV2, components: [container, actions] };
+}
+function createMediatorDm(room, mode = {}) {
+  return createRoomPanel(room, mode);
+}
 function createModeNotFoundPanel(identifier) {
   return createTextPanel(
     emoji("aviso") + " ZYPhor Salas  |  Modo não encontrado",
     "Não existe um modo cadastrado com o identificador **" + String(identifier).slice(0, 80) + "**.\nConfira o nome ou ID no Dashboard e tente novamente com !c <modo>."
   );
 }
-module.exports = { createHomePanel, createOwnerPanel, createSimplePanel, createModePanel, createModeNotFoundPanel, createButton, createButtonRow, emoji };
+module.exports = { createHomePanel, createOwnerPanel, createSimplePanel, createModePanel, createRoomPanel, createMediatorDm, createModeNotFoundPanel, createButton, createButtonRow, emoji };
